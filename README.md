@@ -48,6 +48,14 @@ How it works, and why it can't invent listings:
 
 If there's no key, or the model fails or hits a rate limit, a rule-based assistant answers instead. It still searches listings and explains lease vs sale vs partnership, due diligence, and title deed verification (Ardhisasa in Kenya, NLA/Irembo in Rwanda). The browser keeps the chat history in `sessionStorage`. The chat is rate-limited to 20 messages per 5 minutes per user, or per IP for anonymous visitors.
 
+## Email verification
+
+- Sign-up rejects badly formed addresses and domains that can't receive mail (DNS check). Listing contact emails get the same check.
+- Every new account is emailed a 6-digit code (15 minutes, 5 tries, one resend per minute).
+- **Sellers must verify** before they can create, edit, submit or resume a listing or do the on-site check, and admins can't approve an unverified seller's listing. Buyers are prompted but not blocked.
+- Sending uses Brevo: set `BREVO_API_KEY` and `MAIL_FROM`. `/api/health` shows `"mail":"configured"`. Without them, development prints the code to the console and production can't verify anyone.
+- Accounts created before this feature start unverified.
+
 ## Security and privacy
 
 - Passwords are hashed with bcrypt. Sessions use a JWT in an `httpOnly`, `SameSite=Lax` cookie (`Secure` in production).

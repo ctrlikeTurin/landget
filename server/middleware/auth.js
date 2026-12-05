@@ -29,7 +29,7 @@ async function loadUser(req, _res, next) {
     try { ({ id } = jwt.verify(token, secret())); } catch { /* invalid or expired token: treat as anonymous */ }
     if (id) {
       try {
-        const u = await db.get('SELECT id, name, email, phone, role, suspended FROM users WHERE id = ?', id);
+        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified FROM users WHERE id = ?', id);
         if (u && !u.suspended) req.user = u;
       } catch (e) { return next(e); }
     }
@@ -48,4 +48,12 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
-module.exports = { COOKIE, issue, loadUser, requireAuth, requireRole };
+// Sellers must prove their email before publishing anything. Admins are set up by the operator.
+function requireVerifiedEmail(req, res, next) {
+  if (req.user.role !== 'admin' && !req.user.email_verified) {
+    return res.status(403).json({ error: 'Verify your email address first.', code: 'email_unverified' });
+  }
+  next();
+}
+
+module.exports = { COOKIE, issue, loadUser, requireAuth, requireRole, requireVerifiedEmail };

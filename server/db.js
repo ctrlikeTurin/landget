@@ -161,6 +161,11 @@ const ADDED_COLUMNS = [
   ['listings', 'verification_level', 'INTEGER NOT NULL DEFAULT 0'],
   ['listings', 'title_search_ref', 'TEXT'],
   ['listings', 'site_visit_note', 'TEXT'],
+  ['users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'verify_code_hash', 'TEXT'],
+  ['users', 'verify_expires', 'DOUBLE PRECISION'], // epoch milliseconds
+  ['users', 'verify_sent', 'DOUBLE PRECISION'],
+  ['users', 'verify_attempts', 'INTEGER NOT NULL DEFAULT 0'],
 ];
 // Listings verified before levels existed count as level 1 (documents checked).
 const BACKFILL = "UPDATE listings SET verification_level = 1 WHERE status IN ('verified','paused') AND verification_level = 0";

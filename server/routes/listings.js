@@ -1,11 +1,12 @@
 const express = require('express');
 const db = require('../db');
 const storage = require('../lib/storage');
-const { requireAuth, requireRole } = require('../middleware/auth');
+const { requireAuth, requireRole, requireVerifiedEmail } = require('../middleware/auth');
 const { handleListingUpload, handleSitePhoto, storeFiles, discardFiles } = require('../lib/upload');
 const { parseQuery, search, haversineKm } = require('../lib/search');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
+const { checkEmail } = require('../lib/email');
 
 const router = express.Router();
 
@@ -181,9 +182,10 @@ router.get('/saved', requireAuth, async (req, res) => {
   res.json({ results: rows.map((r) => ({ ...serialize(r, req.user), saved: true })) });
 });
 
-router.post('/', requireRole('lender'), handleListingUpload, async (req, res) => {
+router.post('/', requireRole('lender'), requireVerifiedEmail, handleListingUpload, async (req, res) => {
   const files = req.files || {};
   const data = v.listingInput(req.body);
+  if (data.contact_email) await checkEmail(data.contact_email, { name: 'Contact email' });
   const submit = v.bool(req.body.submit);
   if (submit && (!files.deed || !files.id_doc)) {
     throw new v.ValidationError('Upload both the title deed and your national ID or passport before submitting for verification, or save as a draft.');
@@ -205,9 +207,10 @@ router.post('/', requireRole('lender'), handleListingUpload, async (req, res) =>
   res.status(201).json({ listing: await serializeFull(await getListing(id), req.user) });
 });
 
-router.put('/:id', requireRole('lender', 'admin'), handleListingUpload, async (req, res) => {
+router.put('/:id', requireRole('lender', 'admin'), requireVerifiedEmail, handleListingUpload, async (req, res) => {
   const l = await ownListing(req, res); if (!l) return;
   const data = v.listingInput(req.body);
+  if (data.contact_email) await checkEmail(data.contact_email, { name: 'Contact email' });
   await storeFiles(req.files);
   let replaced;
   try {
@@ -224,7 +227,7 @@ router.put('/:id', requireRole('lender', 'admin'), handleListingUpload, async (r
   res.json({ listing: await serializeFull(await getListing(l.id), req.user) });
 });
 
-router.post('/:id/submit', requireRole('lender'), async (req, res) => {
+router.post('/:id/submit', requireRole('lender'), requireVerifiedEmail, async (req, res) => {
   const l = await ownListing(req, res); if (!l) return;
   await submitForReview(l);
   res.json({ listing: await serializeFull(await getListing(l.id), req.user) });
@@ -237,7 +240,7 @@ router.post('/:id/pause', requireRole('lender'), async (req, res) => {
   res.json({ ok: true });
 });
 
-router.post('/:id/resume', requireRole('lender'), async (req, res) => {
+router.post('/:id/resume', requireRole('lender'), requireVerifiedEmail, async (req, res) => {
   const l = await ownListing(req, res); if (!l) return;
   if (l.status !== 'paused') return res.status(400).json({ error: 'Listing is not paused.' });
   await db.run("UPDATE listings SET status = 'verified', updated_at = CURRENT_TIMESTAMP WHERE id = ?", l.id);
@@ -270,7 +273,7 @@ router.delete('/:id/photos/:photoId', requireRole('lender'), async (req, res) =>
 
 // Owner's on-site check: photo taken on the land plus the phone's GPS fix at that moment.
 // Browser GPS can be spoofed, so this is evidence for the admin and a badge, not proof on its own.
-router.post('/:id/site-check', requireRole('lender'), handleSitePhoto, async (req, res) => {
+router.post('/:id/site-check', requireRole('lender'), requireVerifiedEmail, handleSitePhoto, async (req, res) => {
   const l = await ownListing(req, res); if (!l) return;
   if (l.owner_id !== req.user.id) return res.status(403).json({ error: 'Only the owner can do the on-site check.' });
   if (l.lat == null) return res.status(400).json({ error: 'Place the land on the map first, then do the on-site check.' });

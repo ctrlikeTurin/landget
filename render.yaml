@@ -30,5 +30,9 @@ services:
         sync: false
       - key: OPENROUTER_MODEL
         value: google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free
+      - key: BREVO_API_KEY         # email verification codes
+        sync: false
+      - key: MAIL_FROM             # sender address verified in Brevo
+        sync: false
       - key: APP_URL
         sync: false

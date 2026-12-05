@@ -4,6 +4,8 @@ const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const { issue, COOKIE, requireAuth } = require('../middleware/auth');
 const v = require('../lib/validate');
+const { checkEmail } = require('../lib/email');
+const { sendCode, confirmCode, secondsUntilResend } = require('../lib/verification');
 
 const router = express.Router();
 
@@ -15,12 +17,20 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again in 15 minutes.' },
 });
 
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, email_verified: !!u.email_verified });
+
+const codeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 1000 : 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many verification attempts. Try again in 15 minutes.' },
+});
 
 router.post('/register', loginLimiter, async (req, res) => {
   const b = req.body || {};
   const name = v.str(b.name, 'Name', { min: 2, max: 80, required: true });
-  const email = v.email(b.email);
+  const email = await checkEmail(b.email);
   const phone = v.str(b.phone, 'Phone', { max: 30 }) || null;
   const role = v.oneOf(b.role, 'Role', ['lender', 'customer']); // admins are created only by the seed
   const password = String(b.password || '');
@@ -34,7 +44,8 @@ router.post('/register', loginLimiter, async (req, res) => {
   const id = await db.insert('INSERT INTO users (name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)', name, email, phone, hash, role);
   const user = await db.get('SELECT * FROM users WHERE id = ?', id);
   issue(res, user);
-  res.status(201).json({ user: publicUser(user) });
+  const sent = await sendCode(user);
+  res.status(201).json({ user: publicUser(user), verification_sent: sent });
 });
 
 router.post('/login', loginLimiter, async (req, res) => {
@@ -46,6 +57,36 @@ router.post('/login', loginLimiter, async (req, res) => {
   if (user.suspended) return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
   issue(res, user);
   res.json({ user: publicUser(user) });
+});
+
+router.post('/verify-email', requireAuth, codeLimiter, async (req, res) => {
+  if (!req.user.email_verified) {
+    const error = await confirmCode(req.user.id, req.body.code);
+    if (error) return res.status(400).json({ error });
+  }
+  res.json({ user: publicUser({ ...req.user, email_verified: 1 }) });
+});
+
+router.post('/resend-code', requireAuth, codeLimiter, async (req, res) => {
+  if (req.user.email_verified) return res.status(400).json({ error: 'Your email is already verified.' });
+  const wait = await secondsUntilResend(req.user.id);
+  if (wait) return res.status(429).json({ error: `Please wait ${wait} seconds before asking for another code.` });
+  if (!(await sendCode(req.user))) return res.status(502).json({ error: 'We could not send the email. Try again later.' });
+  res.json({ ok: true });
+});
+
+// Lets someone who mistyped their address fix it before verifying.
+router.post('/change-email', requireAuth, codeLimiter, async (req, res) => {
+  if (req.user.email_verified) return res.status(400).json({ error: 'A verified email cannot be changed here.' });
+  const row = await db.get('SELECT password_hash FROM users WHERE id = ?', req.user.id);
+  if (!bcrypt.compareSync(String(req.body.password || ''), row.password_hash)) return res.status(400).json({ error: 'Password is incorrect.' });
+  const email = await checkEmail(req.body.email);
+  if (await db.get('SELECT 1 FROM users WHERE email = ? AND id != ?', email, req.user.id)) {
+    return res.status(409).json({ error: 'An account with this email already exists.' });
+  }
+  await db.run('UPDATE users SET email = ? WHERE id = ?', email, req.user.id);
+  const user = { ...req.user, email };
+  res.json({ user: publicUser(user), verification_sent: await sendCode(user) });
 });
 
 router.post('/logout', (_req, res) => {

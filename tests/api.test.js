@@ -16,6 +16,10 @@ const request = require('supertest');
 const bcrypt = require('bcryptjs');
 const app = require('../server/app');
 const db = require('../server/db');
+const { outbox } = require('../server/lib/mail');
+const { checkEmail } = require('../server/lib/email');
+
+const codeFor = (email) => outbox.filter((m) => m.to === email).at(-1).text.match(/\b\d{6}\b/)[0];
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' + '1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082', 'hex');
 const PDF = Buffer.from('%PDF-1.4\n%%EOF');
@@ -25,6 +29,7 @@ async function register(role, email) {
   const a = agent();
   const r = await a.post('/api/auth/register').send({ name: `${role} user`, email, password: 'Passw0rd!', role });
   assert.equal(r.status, 201, r.text);
+  await a.post('/api/auth/verify-email').send({ code: codeFor(email) }).expect(200);
   return a;
 }
 function listingForm(req, extra = {}) {
@@ -69,6 +74,63 @@ describe('auth', () => {
     const r = await customer.get('/api/auth/me').expect(200);
     assert.equal(r.body.user.role, 'customer');
     assert.equal((await request(app).get('/api/auth/me')).body.user, null);
+  });
+});
+
+describe('email verification', () => {
+  const signUp = async (email) => {
+    const a = agent();
+    const r = await a.post('/api/auth/register').send({ name: 'New seller', email, password: 'Passw0rd!', role: 'lender' }).expect(201);
+    assert.equal(r.body.user.email_verified, false);
+    return a;
+  };
+
+  test('badly formed addresses are rejected', async () => {
+    for (const email of ['nope', 'a@b', 'a..b@mail.com', '.a@mail.com', 'a@-mail.com', 'a b@mail.com', 'a@mail.c', 'a@@mail.com']) {
+      await assert.rejects(checkEmail(email), /valid email/, email);
+    }
+    assert.equal(await checkEmail('  Jane.Doe+land@Mail.co.ke '), 'jane.doe+land@mail.co.ke');
+  });
+  test('domains that cannot receive mail are rejected', async () => {
+    const fail = (code) => async () => { throw Object.assign(new Error(code), { code }); };
+    const check = (resolveMx, resolve4 = fail('ENODATA'), email = 'a@shamba.co.ke') => checkEmail(email, { strict: true, resolver: { resolveMx, resolve4 } });
+    const mx = async () => [{ exchange: 'mx.shamba.co.ke' }];
+    await assert.rejects(check(fail('ENOTFOUND')), /can't receive/);
+    await assert.rejects(check(async () => [{ exchange: '' }]), /can't receive/);
+    await assert.rejects(check(fail('ENODATA')), /can't receive/);
+    await assert.rejects(check(mx, undefined, 'a@example.com'), /can't receive/);
+    await check(mx);
+    await check(fail('ENODATA'), async () => ['192.0.2.1']); // no MX, but has an address
+    await check(fail('ETIMEOUT')); // DNS outage doesn't block sign-up
+  });
+  test('an unverified seller cannot list; the right code unlocks it', async () => {
+    const a = await signUp('fresh@t.test');
+    const blocked = await a.post('/api/listings').send({}).expect(403);
+    assert.equal(blocked.body.code, 'email_unverified');
+    const code = codeFor('fresh@t.test');
+    await a.post('/api/auth/verify-email').send({ code: code === '000000' ? '000001' : '000000' }).expect(400);
+    await a.post('/api/auth/resend-code').expect(429); // one per minute
+    const ok = await a.post('/api/auth/verify-email').send({ code }).expect(200);
+    assert.equal(ok.body.user.email_verified, true);
+    await a.post('/api/listings').send({}).expect(400); // past the gate, now validating fields
+  });
+  test('five wrong guesses or expiry kill the code', async () => {
+    const a = await signUp('guess@t.test');
+    const code = codeFor('guess@t.test');
+    for (let i = 0; i < 5; i++) await a.post('/api/auth/verify-email').send({ code: 'xxxxxx' }).expect(400);
+    await a.post('/api/auth/verify-email').send({ code }).expect(400);
+    const b = await signUp('late@t.test');
+    await db.run('UPDATE users SET verify_expires = 1 WHERE email = ?', 'late@t.test');
+    await b.post('/api/auth/verify-email').send({ code: codeFor('late@t.test') }).expect(400);
+  });
+  test('a mistyped address can be corrected with the password', async () => {
+    const a = await signUp('typo@t.test');
+    const old = codeFor('typo@t.test');
+    await a.post('/api/auth/change-email').send({ email: 'fixed@t.test', password: 'wrong' }).expect(400);
+    await a.post('/api/auth/change-email').send({ email: 'fixed@t.test', password: 'Passw0rd!' }).expect(200);
+    const fresh = codeFor('fixed@t.test');
+    if (fresh !== old) await a.post('/api/auth/verify-email').send({ code: old }).expect(400);
+    await a.post('/api/auth/verify-email').send({ code: fresh }).expect(200);
   });
 });
 

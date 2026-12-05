@@ -44,6 +44,9 @@ router.post('/listings/:id/approve', async (req, res) => {
   if (l.deed_number && await db.get("SELECT 1 FROM listings WHERE deed_number = ? AND status IN ('verified','paused') AND id != ?", l.deed_number, l.id)) {
     return res.status(409).json({ error: 'Another verified listing already uses this title deed number. Reject one of them.' });
   }
+  if (!(await db.get('SELECT 1 FROM users WHERE id = ? AND email_verified = 1', l.owner_id))) {
+    return res.status(409).json({ error: "The seller hasn't verified their email yet." });
+  }
   // Approval means the documents were checked: level 1. Higher levels are set separately.
   await db.run("UPDATE listings SET status = 'verified', reject_reason = NULL, verification_level = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?", l.id);
   await notify(l.owner_id, 'verification', 'Listing verified', `"${l.title}" is now live.`, `#/listing/${l.id}`);

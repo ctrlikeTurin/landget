@@ -83,7 +83,7 @@ async function main() {
 
   const hash = (p) => bcrypt.hashSync(p, 10);
   const addUser = (name, email, password, role, phone) =>
-    db.insert('INSERT INTO users (name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)', name, email, phone, hash(password), role);
+    db.insert('INSERT INTO users (name, email, phone, password_hash, role, email_verified) VALUES (?, ?, ?, ?, ?, 1)', name, email, phone, hash(password), role);
 
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@landlink.local';
   const adminPass = process.env.ADMIN_PASSWORD || 'Admin#12345';
