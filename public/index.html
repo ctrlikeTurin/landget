@@ -3,20 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1f6f43">
+  <meta name="theme-color" content="#1f4d33">
   <meta name="description" content="LandLink: find verified land to lease, buy or farm in partnership in Kenya and Rwanda.">
   <title>LandLink</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6f43'/%3E%3Cpath d='M5 22l7-8 5 5 4-4 6 7z' fill='%23d9f2c4'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4d33'/%3E%3Cpath d='M5 22l7-8 5 5 4-4 6 7z' fill='%23e9dcb8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
-  <link rel="stylesheet" href="/styles.css?v=3">
+  <link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
+  <div class="bg" aria-hidden="true"><video id="bgVideo" muted playsinline preload="auto"></video></div>
   <header class="topbar">
     <a href="#/" class="brand" aria-label="LandLink home">
-      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--brand)"/><path d="M5 22l7-8 5 5 4-4 6 7z" fill="var(--brand-soft)"/></svg>
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="6" fill="var(--brand)"/><path d="M5 22l7-8 5 5 4-4 6 7z" fill="#e9dcb8"/></svg>
       <span data-i18n="brand">LandLink</span>
     </a>
     <nav id="nav" class="nav" aria-label="Main"></nav>
@@ -28,9 +29,6 @@
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11a6 6 0 0 0-5-5.9V4a1 1 0 0 0-2 0v1.1A6 6 0 0 0 6 11v5l-2 2v1h16v-1z"/></svg>
         <span id="bellCount" class="badge-count hidden"></span>
       </a>
-      <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="Menu" aria-expanded="false" aria-controls="nav">
-        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-      </button>
     </div>
   </header>
 
@@ -47,7 +45,7 @@
     <header class="chat-head">
       <strong data-i18n="chat_title">LandLink assistant</strong>
       <span id="chatSource" class="muted small"></span>
-      <button id="chatClose" class="icon-btn" type="button" aria-label="Close assistant">✕</button>
+      <button id="chatClose" class="icon-btn" type="button" aria-label="Close assistant"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <div id="chatLog" class="chat-log" aria-live="polite"></div>
     <form id="chatForm" class="chat-form">
@@ -59,7 +57,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <script src="/i18n.js?v=3"></script>
-  <script src="/app.js?v=3"></script>
+  <script src="/i18n.js?v=5"></script>
+  <script src="/app.js?v=6"></script>
 </body>
 </html>

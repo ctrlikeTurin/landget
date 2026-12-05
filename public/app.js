@@ -19,7 +19,11 @@
     if (o.body && !(o.body instanceof FormData)) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
     const r = await fetch(`/api${path}`, o);
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) { const e = new Error(data.error || `Request failed (${r.status})`); e.status = r.status; throw e; }
+    if (!r.ok) {
+      const e = new Error(data.error || `Request failed (${r.status})`); e.status = r.status;
+      if (data.code === 'email_unverified') location.hash = '#/verify';
+      throw e;
+    }
     return data;
   }
 
@@ -41,14 +45,14 @@
   const statusPill = (s) => `<span class="pill ${s === 'verified' ? 'verified' : s === 'pending' ? 'pending' : s === 'rejected' ? 'rejected' : ''}">${esc(t(`status_${s}`))}</span>`;
   // Verification levels: 1 documents checked, 2 official title search, 3 LandLink site visit.
   const LEVEL_BADGE = [null,
-    ['✓ Docs checked', 'An admin checked the title deed and owner ID'],
-    ['✓✓ Title confirmed', 'Official title search confirmed the owner'],
-    ['★ Site visited', 'A LandLink agent visited the land']];
+    ['Docs checked', 'An admin checked the title deed and owner ID'],
+    ['Title confirmed', 'Official title search confirmed the owner'],
+    ['Site visited', 'A LandLink agent visited the land']];
   const levelPill = (l) => {
     const b = LEVEL_BADGE[l.verification_level || 0];
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
   };
-  const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">📍 Owner on site</span>';
+  const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">Owner on site</span>';
   const coverImg = (l, cls = '') => (l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" class="${cls}">` : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
   const loading = () => `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
   const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><p><strong>${esc(title)}</strong></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
@@ -62,6 +66,21 @@
       if (lines.every((x) => /^\s*([-*•]|\d+\.)\s/.test(x))) return `<ul>${lines.map((x) => `<li>${x.replace(/^\s*([-*•]|\d+\.)\s/, '')}</li>`).join('')}</ul>`;
       return `<p>${lines.join('<br>')}</p>`;
     }).join('');
+
+  const ICON = {
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+    heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    out: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
+    pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+    map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    mail: '<path d="M3 6h18v12H3z"/><path d="M3 6l9 7 9-7"/>',
+  };
+  const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
 
   function applyI18n(root = document) {
     $$('[data-i18n]', root).forEach((el) => { el.textContent = t(el.dataset.i18n); });
@@ -77,6 +96,21 @@
     try { localStorage.setItem('ll_theme', root.dataset.theme); } catch { /* ignore */ }
   });
 
+  // ---------- background video ----------
+  const CLIPS = ['sunrise', 'meadow', 'sunset'];
+  const video = $('#bgVideo');
+  let clip = 0;
+  const clipUrl = () => '/media/' + CLIPS[clip] + (innerWidth <= 760 ? '-360' : '') + '.mp4'; // smaller files on phones
+  let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData);
+  function syncVideo() {
+    if (videoOn && document.body.classList.contains('is-home')) {
+      if (!video.src) video.src = clipUrl();
+      video.play().catch(() => { /* autoplay blocked: the gradient shows instead */ });
+    } else video.pause();
+  }
+  video.muted = true;
+  video.addEventListener('ended', () => { clip = (clip + 1) % CLIPS.length; video.src = clipUrl(); syncVideo(); });
+
   // ---------- nav ----------
   function renderNav() {
     const u = state.user;
@@ -85,21 +119,18 @@
     if (u && u.role === 'lender') links.push(['#/dashboard', t('dashboard')], ['#/inbox', t('inbox')]);
     if (u && u.role === 'admin') links.push(['#/admin', t('admin')]);
     const here = location.hash.split('/').slice(0, 2).join('/') || '#/';
-    $('#nav').innerHTML = links.map(([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}">${esc(l)}</a>`).join('')
+    const icons = { '#/': 'home', '#/saved': 'heart', '#/inbox': 'chat', '#/dashboard': 'list', '#/admin': 'shield', '#/login': 'key', '#/register': 'user' };
+    const item = ([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}"><span class="ico">${icon(icons[h])}</span>${esc(l)}</a>`;
+    $('#nav').innerHTML = links.map(item).join('')
+      + (u && !u.email_verified && u.role !== 'admin' ? '<a href="#/verify" class="nav-warn"><span class="ico">' + icon('mail') + '</span>Verify email</a>' : '')
       + '<span class="spacer"></span>'
       + (u
-        ? `<span class="muted small" style="align-self:center;padding:0 8px">${esc(u.name)}</span><button type="button" id="logoutBtn">${esc(t('logout'))}</button>`
-        : `<a href="#/login">${esc(t('login'))}</a><a href="#/register" class="btn primary small" style="color:#fff">${esc(t('register'))}</a>`);
+        ? `<span class="who">${esc(u.name)}</span><button type="button" id="logoutBtn"><span class="ico">${icon('out')}</span>${esc(t('logout'))}</button>`
+        : [['#/login', t('login')], ['#/register', t('register')]].map(item).join(''));
     $('#bellBtn').classList.toggle('hidden', !u);
     const lo = $('#logoutBtn');
     if (lo) lo.addEventListener('click', async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; sessionStorage.removeItem('ll_chat'); location.hash = '#/'; renderNav(); route(); });
   }
-  $('#menuBtn').addEventListener('click', () => {
-    const open = $('#nav').classList.toggle('open');
-    $('#menuBtn').setAttribute('aria-expanded', open);
-  });
-  $('#nav').addEventListener('click', (e) => { if (e.target.closest('a,button')) $('#nav').classList.remove('open'); });
-
   async function refreshBell() {
     if (!state.user) return;
     try {
@@ -150,6 +181,7 @@
     [/^#\/listing\/(\d+)$/, viewDetail],
     [/^#\/login$/, viewLogin],
     [/^#\/register$/, viewRegister],
+    [/^#\/verify$/, viewVerify, 'any'],
     [/^#\/dashboard$/, viewDashboard, 'lender'],
     [/^#\/new$/, (m) => viewForm(m, null), 'lender'],
     [/^#\/edit\/(\d+)$/, (m) => viewForm(m, m[1]), 'lender'],
@@ -161,11 +193,15 @@
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
     const hash = location.hash || '#/';
+    document.body.classList.toggle('is-home', /^#?\/?$/.test(hash));
+    syncVideo();
     renderNav();
     for (const [re, fn, need] of routes) {
       const m = hash.match(re);
       if (!m) continue;
       if (need && !state.user) { sessionStorage.setItem('ll_next', hash); location.hash = '#/login'; return; }
+      // Sellers can't reach the listing forms until their email is verified.
+      if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { location.hash = '#/verify'; return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
       main.innerHTML = loading();
       try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}</div>`; }
@@ -187,7 +223,8 @@
     const opt = (list, label = (x) => t(x)) => `<option value="">${esc(t('any'))}</option>` + list.map((x) => `<option value="${esc(x)}">${esc(label(x))}</option>`).join('');
     main.innerHTML = `
       <div class="browse" id="browse">
-        <div class="browse-side">
+        <div class="hero-band" id="heroBand">
+          <header class="hero"><h1>${esc(t('tagline'))}</h1></header>
           <div class="searchbar">
             <form id="searchForm" role="search">
               <label for="q" class="sr-only">${esc(t('search'))}</label>
@@ -198,10 +235,12 @@
             </form>
             <div class="row" style="margin-top:8px">
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
-              <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">📍 ${esc(t('near_me'))}</button>
+              <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">${icon('pin', 16)} ${esc(t('near_me'))}</button>
               <button class="btn small" type="button" id="clearBtn">${esc(t('clear'))}</button>
             </div>
           </div>
+        </div>
+          <div class="chips" id="chips" role="group" aria-label="${esc(t('land_type'))}">${['', ...m.land_types].map((x) => `<button type="button" class="chip" data-type="${esc(x)}">${esc(x ? t(x) : t('any'))}</button>`).join('')}</div>
           <form class="filters" id="filters" aria-label="${esc(t('filters'))}">
             <div class="grid2">
               <div class="field"><label for="f_land_type">${esc(t('land_type'))}</label><select id="f_land_type" name="land_type">${opt(m.land_types)}</select></div>
@@ -222,9 +261,8 @@
             </label>
           </div>
           <div class="results" id="results"></div>
-        </div>
         <div class="map-wrap"><div id="map" class="map" role="region" aria-label="Map of listings"></div></div>
-        <button class="btn primary mobile-toggle" type="button" id="viewToggle">🗺 ${esc(t('map'))}</button>
+        <button class="btn primary map-toggle" type="button" id="viewToggle">${icon('map', 18)} ${esc(t('map'))}</button>
       </div>`;
 
     const filtersEl = $('#filters');
@@ -237,18 +275,13 @@
     const markers = new Map();
     let activeId = null;
     let seq = 0;
+    let lastBounds = [];
+    const fit = () => { if (lastBounds.length) map.fitBounds(lastBounds, { padding: [40, 40], maxZoom: 12 }); };
 
-    function setActive(id, { pan = false, scroll = false } = {}) {
+    function setActive(id) {
       if (activeId && markers.has(activeId)) { const [mk, l] = markers.get(activeId); mk.setIcon(priceIcon(l)); }
-      $$('.lcard.active').forEach((c) => c.classList.remove('active'));
       activeId = id;
-      const card = $(`.lcard[data-id="${id}"]`);
-      if (card) { card.classList.add('active'); if (scroll) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-      if (markers.has(id)) {
-        const [mk, l] = markers.get(id);
-        mk.setIcon(priceIcon(l, true));
-        if (pan) cluster.zoomToShowLayer(mk, () => mk.openPopup());
-      }
+      if (markers.has(id)) { const [mk, l] = markers.get(id); mk.setIcon(priceIcon(l, true)); }
     }
 
     async function load() {
@@ -258,6 +291,7 @@
       for (const [k, v] of Object.entries(browseState.filters)) if (v) params.set(k, v);
       if (browseState.near) { params.set('near_lat', browseState.near.lat); params.set('near_lng', browseState.near.lng); params.set('radius_km', 100); }
       sessionStorage.setItem('ll_browse', JSON.stringify(browseState));
+      syncChips();
       const active = Object.entries(browseState.filters).filter(([k, v]) => v && k !== 'sort').length;
       $('#filterCount').textContent = active ? `(${active})` : '';
       $('#nearBtn').setAttribute('aria-pressed', !!browseState.near);
@@ -283,20 +317,22 @@
         if (l.lat == null) continue;
         const mk = L.marker([l.lat, l.lng], { icon: priceIcon(l), title: l.title, keyboard: true });
         mk.bindPopup(`<a class="popup-card" href="#/listing/${l.id}">${l.cover ? `<img src="${esc(l.cover)}" alt="">` : ''}<strong>${esc(l.title)}</strong><br>${esc(priceText(l))}<br><span class="muted">${esc(sizeText(l))} · ${esc(place(l))}</span></a>`);
-        mk.on('click', () => setActive(l.id, { scroll: true }));
+        mk.on('click', () => setActive(l.id));
         cluster.addLayer(mk);
         markers.set(l.id, [mk, l]);
         bounds.push([l.lat, l.lng]);
       }
       if (browseState.near) bounds.push([browseState.near.lat, browseState.near.lng]);
-      if (bounds.length) map.fitBounds(bounds, { padding: [40, 40], maxZoom: 12 });
+      lastBounds = bounds;
+      fit();
     }
 
-    $('#results').addEventListener('mouseover', (e) => { const c = e.target.closest('.lcard'); if (c && Number(c.dataset.id) !== activeId) setActive(Number(c.dataset.id)); });
-    $('#results').addEventListener('click', (e) => {
-      const c = e.target.closest('.lcard');
-      // On desktop the first click highlights on the map; a click on an active card opens it.
-      if (c && innerWidth > 860 && Number(c.dataset.id) !== activeId) { e.preventDefault(); setActive(Number(c.dataset.id), { pan: true }); }
+    const syncChips = () => $$('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.type === (browseState.filters.land_type || '')));
+    $('#chips').addEventListener('click', (e) => {
+      const c = e.target.closest('.chip'); if (!c) return;
+      browseState.filters.land_type = c.dataset.type;
+      filtersEl.elements.land_type.value = c.dataset.type;
+      load();
     });
     $('#searchForm').addEventListener('submit', (e) => { e.preventDefault(); browseState.q = $('#q').value.trim(); load(); });
     filtersEl.addEventListener('submit', (e) => {
@@ -319,12 +355,16 @@
     });
     $('#viewToggle').addEventListener('click', () => {
       const show = $('#browse').classList.toggle('show-map');
-      $('#viewToggle').textContent = show ? `☰ ${t('list')}` : `🗺 ${t('map')}`;
-      setTimeout(() => map.invalidateSize(), 50);
+      $('#viewToggle').innerHTML = show ? `${icon('list', 18)} ${esc(t('list'))}` : `${icon('map', 18)} ${esc(t('map'))}`;
+      if (show) { map.invalidateSize(); fit(); }
     });
     const onResize = () => map.invalidateSize();
     addEventListener('resize', onResize);
-    cleanup = () => { removeEventListener('resize', onResize); map.remove(); };
+    // the header video covers exactly the hero band
+    const band = $('#heroBand');
+    const ro = new ResizeObserver(() => document.body.style.setProperty('--hero-h', `${band.getBoundingClientRect().bottom + scrollY}px`));
+    ro.observe(band);
+    cleanup = () => { removeEventListener('resize', onResize); ro.disconnect(); map.remove(); };
     await load();
   }
 
@@ -377,7 +417,7 @@
                   <button class="btn primary" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
                   <button class="btn" id="msgBtn" type="button">${esc(t('message_owner'))}</button>
                 </div>` : ''}
-              ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${l.saved ? '♥ ' + esc(t('unsave')) : '♡ ' + esc(t('save'))}</button>` : ''}
+              ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${icon('heart', 16)} <span>${esc(t(l.saved ? 'unsave' : 'save'))}</span></button>` : ''}
               ${l.is_owner ? `<a class="btn" href="#/edit/${l.id}">${esc(t('edit'))}</a>` : ''}
               <h3 style="margin-top:16px">${esc(t('contacts'))}</h3>
               ${l.contacts ? `<ul class="small" style="padding-left:18px;margin:0">
@@ -385,7 +425,7 @@
                   ${l.contacts.whatsapp ? `<li>WhatsApp: <a href="https://wa.me/${esc(l.contacts.whatsapp.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(l.contacts.whatsapp)}</a></li>` : ''}
                   ${l.contacts.email ? `<li>Email: <a href="mailto:${esc(l.contacts.email)}">${esc(l.contacts.email)}</a></li>` : ''}
                 </ul>` : `<p class="small"><a href="#/login">${esc(t('login_for_contacts'))}</a></p>`}
-              ${l.deed_url ? `<p><a class="btn small" href="${esc(l.deed_url)}" target="_blank" rel="noopener">📄 ${esc(t('view_deed'))}</a></p>` : ''}
+              ${l.deed_url ? `<p><a class="btn small" href="${esc(l.deed_url)}" target="_blank" rel="noopener">${esc(t('view_deed'))}</a></p>` : ''}
               ${l.id_url ? `<p class="small muted">Your ID: <a href="${esc(l.id_url)}" target="_blank" rel="noopener">view</a> (only you and admins can see this)</p>` : ''}
               <p class="notice" style="margin-top:12px">${esc(t('disclaimer'))}</p>
               ${u && !l.is_owner ? `<button class="btn small danger" id="reportBtn" type="button">⚑ ${esc(t('report'))}</button>` : ''}
@@ -407,7 +447,7 @@
     if (saveBtn) saveBtn.addEventListener('click', async () => {
       const { saved } = await api(`/listings/${l.id}/save`, { method: 'POST' });
       saveBtn.setAttribute('aria-pressed', saved);
-      saveBtn.textContent = saved ? `♥ ${t('unsave')}` : `♡ ${t('save')}`;
+      saveBtn.innerHTML = `${icon('heart', 16)} <span>${esc(t(saved ? 'unsave' : 'save'))}</span>`;
     });
     const offerBtn = $('#offerBtn');
     if (offerBtn) offerBtn.addEventListener('click', () => offerDialog({ listing_id: l.id }, l));
@@ -502,8 +542,8 @@
           <li class="${level > i ? 'done' : ''}"><span class="tick" aria-hidden="true">${level > i ? '✓' : i + 1}</span>
             <div><strong>${esc(name)}</strong>${level > i ? '' : ' <span class="muted small">(not yet)</span>'}<div class="small muted">${esc(desc)}</div></div></li>`).join('')}
         </ol>
-        <p class="small">📍 Owner on-site photo check: ${siteCheckSummary(l.site_check)}</p>
-        ${l.is_owner && l.lat != null ? '<button class="btn small" id="siteBtn" type="button">📍 Do the on-site check</button> <span class="hint">Stand on the land with your phone.</span>' : ''}
+        <p class="small">Owner on-site photo check: ${siteCheckSummary(l.site_check)}</p>
+        ${l.is_owner && l.lat != null ? '<button class="btn small" id="siteBtn" type="button">' + icon('pin', 16) + ' Do the on-site check</button> <span class="hint">Stand on the land with your phone.</span>' : ''}
         ${isAdmin && ['verified', 'paused'].includes(l.status) ? `
           <form id="levelForm" class="admin-level">
             <h3>Set verification level (admin)</h3>
@@ -557,6 +597,7 @@
     state.user = user;
     refreshBell();
     const next = sessionStorage.getItem('ll_next'); sessionStorage.removeItem('ll_next');
+    if (!user.email_verified && user.role !== 'admin') { location.hash = '#/verify'; return; }
     location.hash = next || (user.role === 'lender' ? '#/dashboard' : user.role === 'admin' ? '#/admin' : '#/');
   }
   function viewLogin() {
@@ -605,13 +646,52 @@
     });
   }
 
+  // ---------- email verification ----------
+  function viewVerify() {
+    const u = state.user;
+    const home = u.role === 'lender' ? '#/dashboard' : '#/';
+    if (u.email_verified) { location.hash = home; return; }
+    main.innerHTML = `
+      <div class="page"><div class="card pad auth">
+        <h1>Verify your email</h1>
+        <p>Enter the 6-digit code sent to <strong>${esc(u.email)}</strong>. Check your spam folder too.</p>
+        ${u.role === 'lender' ? '<p class="notice">You need a verified email before you can list land.</p>' : ''}
+        <form id="verifyForm" novalidate>
+          <div class="field"><label for="v_code">Verification code</label><input id="v_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+          <p class="error" role="alert" id="v_err"></p>
+          <button class="btn primary" type="submit" style="width:100%">Verify</button>
+        </form>
+        <p><button class="btn small" type="button" id="resendBtn">Send a new code</button>
+          <button class="btn small" type="button" id="changeBtn">Wrong email?</button></p>
+      </div></div>`;
+    $('#verifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const { user } = await api('/auth/verify-email', { method: 'POST', body: { code: $('#v_code').value } });
+        state.user = user; toast('Email verified.'); location.hash = home;
+      } catch (err) { $('#v_err').textContent = err.message; }
+    });
+    $('#resendBtn').addEventListener('click', async () => {
+      try { await api('/auth/resend-code', { method: 'POST' }); toast('A new code is on its way.'); } catch (err) { $('#v_err').textContent = err.message; }
+    });
+    $('#changeBtn').addEventListener('click', () => formDialog({
+      title: 'Change email',
+      fields: '<div class="field"><label for="d_email">New email</label><input id="d_email" name="email" type="email" required></div><div class="field"><label for="d_pw">Your password</label><input id="d_pw" name="password" type="password" autocomplete="current-password" required></div>',
+      submit: 'Save and send code',
+      onSubmit: async (fd) => {
+        const r = await api('/auth/change-email', { method: 'POST', body: Object.fromEntries(fd) });
+        state.user = r.user; toast(r.verification_sent ? 'Code sent.' : 'Saved, but the email could not be sent.'); route();
+      },
+    }));
+  }
+
   // ---------- lender dashboard ----------
   async function viewDashboard() {
     const { results } = await api('/listings/mine');
     const totals = results.reduce((a, l) => ({ v: a.v + l.views, s: a.s + l.saves, i: a.i + l.inquiries }), { v: 0, s: 0, i: 0 });
     main.innerHTML = `
       <div class="page">
-        <div class="row" style="justify-content:space-between"><h1>${esc(t('dashboard'))}</h1><a class="btn primary" href="#/new">+ ${esc(t('new_listing'))}</a></div>
+        <div class="row" style="justify-content:space-between"><h1>${esc(t('dashboard'))}</h1><a class="btn primary" href="#/new">${esc(t('new_listing'))}</a></div>
         <div class="grid3" style="margin-bottom:16px">
           <div class="card pad"><div class="muted small">Total ${esc(t('views'))}</div><div class="big-price">${totals.v}</div></div>
           <div class="card pad"><div class="muted small">Total ${esc(t('saves'))}</div><div class="big-price">${totals.s}</div></div>
@@ -626,12 +706,12 @@
                 <h3 style="margin:4px 0"><a href="#/listing/${l.id}">${esc(l.title)}</a></h3>
                 <div class="small">${esc(priceText(l))} · ${esc(sizeText(l))}</div>
                 ${l.reject_reason ? `<div class="small error">Rejected: ${esc(l.reject_reason)}</div>` : ''}
-                <div class="stats"><span>👁 ${l.views} ${esc(t('views'))}</span><span>♥ ${l.saves} ${esc(t('saves'))}</span><span>✉ ${l.inquiries} ${esc(t('inquiries'))}</span></div>
+                <div class="stats"><span>${l.views} ${esc(t('views'))}</span><span>${l.saves} ${esc(t('saves'))}</span><span>${l.inquiries} ${esc(t('inquiries'))}</span></div>
               </div>
               <div class="row actions">
                 <a class="btn small" href="#/edit/${l.id}">${esc(t('edit'))}</a>
                 ${['draft', 'rejected'].includes(l.status) ? `<button class="btn small primary" data-act="submit">${esc(t('submit_review'))}</button>` : ''}
-                ${l.lat != null ? `<button class="btn small" data-act="site">📍 ${l.site_check && l.site_check.passed ? 'Redo on-site check' : 'On-site check'}</button>` : ''}
+                ${l.lat != null ? `<button class="btn small" data-act="site">${icon('pin', 16)} ${l.site_check && l.site_check.passed ? 'Redo on-site check' : 'On-site check'}</button>` : ''}
                 ${l.status === 'verified' ? `<button class="btn small" data-act="pause">${esc(t('pause'))}</button>` : ''}
                 ${l.status === 'paused' ? `<button class="btn small" data-act="resume">${esc(t('resume'))}</button>` : ''}
                 <button class="btn small danger" data-act="delete">${esc(t('delete'))}</button>
@@ -708,7 +788,7 @@
             <div class="field"><label for="i_addr">Find on map</label>
               <div class="row" style="flex-wrap:nowrap"><input id="i_addr" placeholder="Search an address or place"><button class="btn" type="button" id="addrBtn">Find</button></div>
               <span class="hint">Or click on the map to drop the pin at the exact spot.</span></div>
-            <p><button class="btn" type="button" id="gpsBtn">📍 Use my current location</button>
+            <p><button class="btn" type="button" id="gpsBtn">${icon('pin', 16)} Use my current location</button>
               <span class="hint" id="gpsHint">Standing on the land? Use your phone's GPS for the most accurate pin.</span></p>
             <div id="pickMap" class="pick-map" aria-label="Map: click to place the pin"></div>
             <p class="small muted" id="latlng">${l && l.lat != null ? `Pin: ${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}` : 'No pin placed yet.'}</p>
@@ -855,7 +935,7 @@
   async function viewSaved() {
     const { results } = await api('/listings/saved');
     main.innerHTML = `<div class="page"><h1>${esc(t('saved'))}</h1>
-      <div class="mine">${results.length ? results.map((l) => `
+      <div class="mine cards">${results.length ? results.map((l) => `
         <a class="card lcard" href="#/listing/${l.id}">${coverImg(l)}<div><div class="row">${levelPill(l)} ${typePills(l)}</div><h3>${esc(l.title)}</h3><div class="price">${esc(priceText(l))}</div><div class="meta">${esc(sizeText(l))} · ${esc(place(l))}</div></div></a>`).join('')
     : `<div class="card">${empty(t('empty_saved'), 'Tap ♡ Save on a listing to keep it here.')}</div>`}</div></div>`;
   }
@@ -899,7 +979,7 @@
           <div class="small muted">Asking ${esc(d.listing.currency)} ${num(d.listing.price)}${d.listing.price_unit !== 'total' ? ` / ${esc(d.listing.price_unit)}` : ''}</div>
         </div>
         <div class="msgs" id="msgs">${d.messages.map((x) => `
-          <div class="msg ${x.from_user === me ? 'me' : ''}">${x.offer_id ? '💰 ' : ''}${esc(x.body)}<div class="when">${esc(x.from_user === me ? 'You' : name[x.from_user])} · ${esc(when(x.created_at))}</div></div>`).join('') || '<p class="muted small">No messages yet.</p>'}</div>
+          <div class="msg ${x.from_user === me ? 'me' : ''}">${x.offer_id ? '<strong>Offer:</strong> ' : ''}${esc(x.body)}<div class="when">${esc(x.from_user === me ? 'You' : name[x.from_user])} · ${esc(when(x.created_at))}</div></div>`).join('') || '<p class="muted small">No messages yet.</p>'}</div>
         ${accepted ? `<div class="offer-box"><strong>✓ Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. LandLink does not handle payments.</div>` : ''}
         ${open ? `<div class="offer-box">
             <div><strong>Open offer:</strong> ${esc(d.listing.currency)} ${num(open.price)}${open.duration ? ` · ${esc(open.duration)}` : ''} <span class="muted small">from ${esc(open.from_user === me ? 'you' : name[open.from_user])}</span></div>
