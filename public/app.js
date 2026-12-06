@@ -22,11 +22,11 @@
     const data = await r.json().catch(() => ({}));
     if (r.status === 401 && state.user && !path.startsWith('/auth/')) {
       // The cookie expired while the page was open: send them to log in and bring them back here.
-      state.user = null; sessionStorage.setItem('ll_next', location.hash || '#/'); renderNav(); toast(t('session_expired')); location.hash = '#/login';
+      state.user = null; sessionStorage.setItem('ll_next', path()); renderNav(); toast(t('session_expired')); go('#/login');
     }
     if (!r.ok) {
       const e = new Error(data.error || `Request failed (${r.status})`); e.status = r.status;
-      if (data.code === 'email_unverified') location.hash = '#/verify';
+      if (data.code === 'email_unverified') go('#/verify');
       throw e;
     }
     return data;
@@ -129,7 +129,7 @@
     if (u && u.role === 'customer') links.push(['#/saved', t('saved')], ['#/inbox', t('inbox')]);
     if (u && u.role === 'lender') links.push(['#/dashboard', t('dashboard')], ['#/inbox', t('inbox')]);
     if (u && u.role === 'admin') links.push(['#/admin', t('admin')]);
-    const here = location.hash.split('/').slice(0, 2).join('/') || '#/';
+    const here = path().split('/').slice(0, 2).join('/') || '#/';
     const icons = { '#/': 'home', '#/saved': 'heart', '#/inbox': 'chat', '#/dashboard': 'list', '#/admin': 'shield', '#/login': 'key', '#/register': 'user' };
     const item = ([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}"${here === h ? ' aria-current="page"' : ''}><span class="ico">${icon(icons[h])}</span>${esc(l)}</a>`;
     $('#nav').innerHTML = links.map(item).join('')
@@ -140,7 +140,7 @@
         : [['#/login', t('login')], ['#/register', t('register')]].map(item).join(''));
     $('#bellBtn').classList.toggle('hidden', !u);
     const lo = $('#logoutBtn');
-    if (lo) lo.addEventListener('click', async () => { lo.disabled = true; try { await api('/auth/logout', { method: 'POST' }); } catch (e) { lo.disabled = false; return toast(e.message); } state.user = null; sessionStorage.removeItem('ll_chat'); location.hash = '#/'; renderNav(); route(); });
+    if (lo) lo.addEventListener('click', async () => { lo.disabled = true; try { await api('/auth/logout', { method: 'POST' }); } catch (e) { lo.disabled = false; return toast(e.message); } state.user = null; sessionStorage.removeItem('ll_chat'); renderNav(); go('#/'); });
   }
   async function refreshBell() {
     if (!state.user) return;
@@ -206,16 +206,16 @@
   ];
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
-    const hash = location.hash || '#/';
+    const hash = path();
     document.body.classList.toggle('is-home', /^#?\/?$/.test(hash));
     syncVideo();
     renderNav();
     for (const [re, fn, need] of routes) {
       const m = hash.match(re);
       if (!m) continue;
-      if (need && !state.user) { sessionStorage.setItem('ll_next', hash); location.hash = '#/login'; return; }
+      if (need && !state.user) { sessionStorage.setItem('ll_next', hash); go('#/login'); return; }
       // Sellers can't reach the listing forms until their email is verified.
-      if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { location.hash = '#/verify'; return; }
+      if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { go('#/verify'); return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
       main.innerHTML = loading();
       try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`; $('#retryBtn').addEventListener('click', route); }
@@ -229,7 +229,30 @@
     main.innerHTML = `<div class="page">${empty(t('not_found'), t('not_found_hint'))}<p class="center"><a class="btn" href="#/">${esc(t('back_to_listings'))}</a></p></div>`;
     document.title = `${t('not_found')} · LandLink`;
   }
-  window.addEventListener('hashchange', route);
+  // Routes are written as '#/listing/5' internally; the address bar shows '/listing/5'.
+  function path() { return '#' + (location.pathname.replace(/\/+$/, '') || '/'); }
+  function go(h) {
+    const target = h.replace(/^#/, '') || '/';
+    if (target === location.pathname) { route(); return; }
+    history.pushState(null, '', target);
+    route();
+  }
+  window.addEventListener('popstate', route);
+  // Links from before the move (#/listing/5, in saved emails and notifications) still work.
+  const legacy = () => { if (/^#\//.test(location.hash)) { history.replaceState(null, '', location.hash.slice(1)); return true; } return false; };
+  window.addEventListener('hashchange', () => { if (legacy()) route(); });
+  // Internal links: real hrefs for crawlers and "open in new tab", handled in-page for everyone else.
+  const INTERNAL = /^\/(?!api\/|uploads\/|media\/)/;
+  function fixLinks() { $$('a[href^="#/"]').forEach((a) => a.setAttribute('href', a.getAttribute('href').slice(1))); }
+  new MutationObserver(fixLinks).observe(document.body, { childList: true, subtree: true });
+  fixLinks();
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target.closest('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    const href = a.getAttribute('href');
+    if (/^#\//.test(href)) { e.preventDefault(); go(href); } else if (INTERNAL.test(href)) { e.preventDefault(); go('#' + href); }
+  });
   // The skip link targets #main, which on a hash router would be read as a route.
   $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
 
@@ -484,7 +507,7 @@
       title: `${t('message_owner')}`,
       fields: '<div class="field"><label for="d_body">Message</label><textarea id="d_body" name="body" required maxlength="2000">Hello, is this land still available? I\'d like to arrange a site visit.</textarea></div>',
       submit: t('send'),
-      onSubmit: async (fd) => { const r = await api('/messages', { method: 'POST', body: { listing_id: l.id, body: fd.get('body') } }); location.hash = `#/inbox/${r.thread_id}`; },
+      onSubmit: async (fd) => { const r = await api('/messages', { method: 'POST', body: { listing_id: l.id, body: fd.get('body') } }); go(`#/inbox/${r.thread_id}`); },
     }));
     const siteBtn = $('#siteBtn');
     if (siteBtn) siteBtn.addEventListener('click', () => siteCheckDialog(l));
@@ -538,7 +561,7 @@
           route();
         } else {
           const r = await api('/offers', { method: 'POST', body: { ...target, ...body } });
-          location.hash = `#/inbox/${r.thread_id}`;
+          go(`#/inbox/${r.thread_id}`);
         }
       },
     });
@@ -625,8 +648,8 @@
     state.user = user;
     refreshBell();
     const next = sessionStorage.getItem('ll_next'); sessionStorage.removeItem('ll_next');
-    if (!user.email_verified && user.role !== 'admin') { location.hash = '#/verify'; return; }
-    location.hash = next || (user.role === 'lender' ? '#/dashboard' : user.role === 'admin' ? '#/admin' : '#/');
+    if (!user.email_verified && user.role !== 'admin') { go('#/verify'); return; }
+    go(next || (user.role === 'lender' ? '#/dashboard' : user.role === 'admin' ? '#/admin' : '#/'));
   }
   function viewLogin() {
     main.innerHTML = `
@@ -684,7 +707,7 @@
       const btn = $('button', e.target); btn.disabled = true;
       try {
         await api('/auth/reset-password', { method: 'POST', body: { token, password: new FormData(e.target).get('password') } });
-        toast('Password changed. Log in with the new one.'); location.hash = '#/login';
+        toast('Password changed. Log in with the new one.'); go('#/login');
       } catch (err) { $('#n_err').textContent = err.message; btn.disabled = false; }
     });
   }
@@ -720,7 +743,7 @@
   function viewVerify() {
     const u = state.user;
     const home = u.role === 'lender' ? '#/dashboard' : '#/';
-    if (u.email_verified) { location.hash = home; return; }
+    if (u.email_verified) { go(home); return; }
     main.innerHTML = `
       <div class="page"><div class="card pad auth">
         <h1>Verify your email</h1>
@@ -738,7 +761,7 @@
       e.preventDefault();
       try {
         const { user } = await api('/auth/verify-email', { method: 'POST', body: { code: $('#v_code').value } });
-        state.user = user; toast('Email verified.'); location.hash = home;
+        state.user = user; toast('Email verified.'); go(home);
       } catch (err) { $('#v_err').textContent = err.message; }
     });
     $('#resendBtn').addEventListener('click', async () => {
@@ -1001,7 +1024,7 @@
       try {
         await api(l ? `/listings/${l.id}` : '/listings', { method: l ? 'PUT' : 'POST', body: fd });
         toast(submitFlag === 'true' ? 'Submitted for verification. We\'ll notify you when it\'s reviewed.' : 'Saved.');
-        location.hash = '#/dashboard';
+        go('#/dashboard');
       } catch (ex) {
         // A draft may have been created before the submit check failed; keep the user on the form.
         err.textContent = ex.message;
@@ -1295,6 +1318,7 @@
       return;
     }
     refreshBell();
+    legacy();
     route();
   })();
 })();
