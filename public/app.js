@@ -38,7 +38,13 @@
   const shortNum = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(0)}k` : String(n));
   const priceText = (l) => (l.price === 0 && l.listing_types.includes('partnership')
     ? t('profit_share')
-    : `${l.currency} ${num(l.price)}${l.price_unit !== 'total' ? ` / ${t(l.price_unit)}` : ''}`);
+    : `${l.currency} ${num(l.price)}${l.price_unit !== 'total' ? ` / ${t(l.price_unit)}` : ''}${priceBasis(l)}`);
+  // A listing offered for both lease and sale has one price field. Say which one it is, so a
+  // buyer doesn't read a yearly rent as the purchase price.
+  function priceBasis(l) {
+    if (!(l.listing_types.includes('lease') && l.listing_types.includes('sale'))) return '';
+    return ` (${t(l.price_unit === 'total' ? 'sale' : 'lease').toLowerCase()})`;
+  }
   const sizeText = (l) => `${num(l.size)} ${l.size_unit}`;
   const place = (l) => [l.town, l.region, l.country].filter(Boolean).join(', ');
   const typePills = (l) => l.listing_types.map((x) => `<span class="pill type">${esc(t(x))}</span>`).join(' ');
