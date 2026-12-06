@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const { configured } = require('../lib/mail');
 
 const COOKIE = 'll_token';
 const secret = () => {
@@ -50,6 +51,8 @@ const requireRole = (...roles) => (req, res, next) => {
 
 // Sellers must prove their email before publishing anything. Admins are set up by the operator.
 function requireVerifiedEmail(req, res, next) {
+  // Without a mail provider nobody could ever receive a code, so don't lock sellers out. Tests use the in-memory outbox.
+  if (process.env.NODE_ENV !== 'test' && !configured()) return next();
   if (req.user.role !== 'admin' && !req.user.email_verified) {
     return res.status(403).json({ error: 'Verify your email address first.', code: 'email_unverified' });
   }

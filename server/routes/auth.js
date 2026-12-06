@@ -5,6 +5,7 @@ const db = require('../db');
 const { issue, COOKIE, requireAuth } = require('../middleware/auth');
 const v = require('../lib/validate');
 const { checkEmail } = require('../lib/email');
+const { configured } = require('../lib/mail');
 const { sendCode, confirmCode, secondsUntilResend } = require('../lib/verification');
 
 const router = express.Router();
@@ -17,7 +18,9 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many login attempts. Try again in 15 minutes.' },
 });
 
-const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role, email_verified: !!u.email_verified });
+const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role,
+  // Reported as verified when no mail provider is set up, because nobody could receive a code.
+  email_verified: !!u.email_verified || (process.env.NODE_ENV !== 'test' && !configured()) });
 
 const codeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
