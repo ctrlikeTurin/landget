@@ -206,6 +206,12 @@ describe('search', () => {
     assert.equal((await request(app).get('/api/listings').query({ land_type: 'residential' })).body.total, 0);
     assert.equal((await request(app).get('/api/listings').query({ listing_type: 'lease', country: 'Kenya' })).body.total, 1);
   });
+  test('several free-text words must all match', async () => {
+    const hit = await request(app).get('/api/listings').query({ q: 'Uasin maize' }).expect(200);
+    assert.equal(hit.body.total, 1);
+    const miss = await request(app).get('/api/listings').query({ q: 'Uasin cattle' }).expect(200);
+    assert.equal(miss.body.total, 0);
+  });
   test('near-me filter uses distance', async () => {
     const near = await request(app).get('/api/listings').query({ near_lat: 0.5, near_lng: 35.3, radius_km: 20 });
     assert.equal(near.body.total, 1);

@@ -83,7 +83,7 @@ async function search(f = {}, { limit = 50, offset = 0 } = {}) {
   const has = (v) => v != null && v !== '';
   if (f.text) {
     // Every remaining word must appear somewhere in title/description/location.
-    for (const w of String(f.text).split(/s+/).filter(Boolean).slice(0, 6)) {
+    for (const w of String(f.text).split(/\s+/).filter(Boolean).slice(0, 6)) {
       add("LOWER(l.title || ' ' || l.description || ' ' || l.town || ' ' || l.region || ' ' || l.country) LIKE ?", `%${w.toLowerCase()}%`);
     }
   }
