@@ -17,8 +17,13 @@
   async function api(path, opts = {}) {
     const o = { credentials: 'same-origin', headers: {}, ...opts };
     if (o.body && !(o.body instanceof FormData)) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
-    const r = await fetch(`/api${path}`, o);
+    let r;
+    try { r = await fetch(`/api${path}`, o); } catch { throw new Error(t('offline')); }
     const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && state.user && !path.startsWith('/auth/')) {
+      // The cookie expired while the page was open: send them to log in and bring them back here.
+      state.user = null; sessionStorage.setItem('ll_next', location.hash || '#/'); renderNav(); toast(t('session_expired')); location.hash = '#/login';
+    }
     if (!r.ok) {
       const e = new Error(data.error || `Request failed (${r.status})`); e.status = r.status;
       if (data.code === 'email_unverified') location.hash = '#/verify';
@@ -126,7 +131,7 @@
     if (u && u.role === 'admin') links.push(['#/admin', t('admin')]);
     const here = location.hash.split('/').slice(0, 2).join('/') || '#/';
     const icons = { '#/': 'home', '#/saved': 'heart', '#/inbox': 'chat', '#/dashboard': 'list', '#/admin': 'shield', '#/login': 'key', '#/register': 'user' };
-    const item = ([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}"><span class="ico">${icon(icons[h])}</span>${esc(l)}</a>`;
+    const item = ([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}"${here === h ? ' aria-current="page"' : ''}><span class="ico">${icon(icons[h])}</span>${esc(l)}</a>`;
     $('#nav').innerHTML = links.map(item).join('')
       + (u && !u.email_verified && u.role !== 'admin' ? '<a href="#/verify" class="nav-warn"><span class="ico">' + icon('mail') + '</span>Verify email</a>' : '')
       + '<span class="spacer"></span>'
@@ -135,7 +140,7 @@
         : [['#/login', t('login')], ['#/register', t('register')]].map(item).join(''));
     $('#bellBtn').classList.toggle('hidden', !u);
     const lo = $('#logoutBtn');
-    if (lo) lo.addEventListener('click', async () => { await api('/auth/logout', { method: 'POST' }); state.user = null; sessionStorage.removeItem('ll_chat'); location.hash = '#/'; renderNav(); route(); });
+    if (lo) lo.addEventListener('click', async () => { lo.disabled = true; try { await api('/auth/logout', { method: 'POST' }); } catch (e) { lo.disabled = false; return toast(e.message); } state.user = null; sessionStorage.removeItem('ll_chat'); location.hash = '#/'; renderNav(); route(); });
   }
   async function refreshBell() {
     if (!state.user) return;
@@ -177,7 +182,7 @@
   }
   const priceIcon = (l, active = false) => L.divIcon({
     className: '', iconSize: null,
-    html: `<span class="price-marker${active ? ' active' : ''}">${esc(l.price === 0 ? '%' : `${l.currency === 'KES' ? 'K' : l.currency === 'RWF' ? 'R' : ''}${shortNum(l.price)}`)}</span>`,
+    html: `<span class="price-marker${active ? ' active' : ''}">${esc(l.price === 0 ? '%' : `${l.currency} ${shortNum(l.price)}`)}</span>`,
   });
 
   // ---------- router ----------
@@ -195,6 +200,7 @@
     [/^#\/saved$/, viewSaved, 'any'],
     [/^#\/notifications$/, viewNotifications, 'any'],
     [/^#\/admin$/, viewAdmin, 'admin'],
+    [/^#\/(about|terms|privacy)$/, (m) => viewPage(m[1])],
   ];
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
@@ -210,14 +216,20 @@
       if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { location.hash = '#/verify'; return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
       main.innerHTML = loading();
-      try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}</div>`; }
+      try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`; $('#retryBtn').addEventListener('click', route); }
       applyI18n(main);
+      const h1 = $('h1', main);
+      document.title = /^#?\/?$/.test(hash) || !h1 ? 'LandLink: land to lease, buy or farm in Kenya and Rwanda' : `${h1.textContent.trim()} · LandLink`;
+      if (!/^#?\/?$/.test(hash)) scrollTo(0, 0);
       main.focus({ preventScroll: true });
       return;
     }
-    main.innerHTML = `<div class="page">${empty('Page not found.')}</div>`;
+    main.innerHTML = `<div class="page">${empty(t('not_found'), t('not_found_hint'))}<p class="center"><a class="btn" href="#/">${esc(t('back_to_listings'))}</a></p></div>`;
+    document.title = `${t('not_found')} · LandLink`;
   }
   window.addEventListener('hashchange', route);
+  // The skip link targets #main, which on a hash router would be read as a route.
+  $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
 
   // ---------- browse ----------
   const FILTER_KEYS = ['land_type', 'listing_type', 'price_min', 'price_max', 'size_min', 'size_max', 'region', 'duration_months', 'sort'];
@@ -281,6 +293,7 @@
     const markers = new Map();
     let activeId = null;
     let seq = 0;
+    let alive = true; // false once the user navigates away
     let lastBounds = [];
     const fit = () => { if (lastBounds.length) map.fitBounds(lastBounds, { padding: [40, 40], maxZoom: 12 }); };
 
@@ -303,8 +316,8 @@
       $('#nearBtn').setAttribute('aria-pressed', !!browseState.near);
       $('#results').innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton" style="height:116px"></div>').join('');
       let data;
-      try { data = await api(`/listings?${params}`); } catch (e) { $('#results').innerHTML = empty(e.message); return; }
-      if (my !== seq) return; // a newer search started
+      try { data = await api(`/listings?${params}`); } catch (e) { if (alive && my === seq) $('#results').innerHTML = empty(e.message); return; }
+      if (!alive || my !== seq) return; // left the page, or a newer search started
       $('#count').textContent = t('results', { n: data.total });
       cluster.clearLayers(); markers.clear();
       if (!data.results.length) { $('#results').innerHTML = empty(t('no_results'), t('no_results_hint')); return; }
@@ -321,7 +334,7 @@
       const bounds = [];
       for (const l of data.results) {
         if (l.lat == null) continue;
-        const mk = L.marker([l.lat, l.lng], { icon: priceIcon(l), title: l.title, keyboard: true });
+        const mk = L.marker([l.lat, l.lng], { icon: priceIcon(l), title: `${l.title}, ${priceText(l)}`, keyboard: true });
         mk.bindPopup(`<a class="popup-card" href="#/listing/${l.id}">${l.cover ? `<img src="${esc(l.cover)}" alt="">` : ''}<strong>${esc(l.title)}</strong><br>${esc(priceText(l))}<br><span class="muted">${esc(sizeText(l))} · ${esc(place(l))}</span></a>`);
         mk.on('click', () => setActive(l.id));
         cluster.addLayer(mk);
@@ -361,6 +374,8 @@
     });
     $('#viewToggle').addEventListener('click', () => {
       const show = $('#browse').classList.toggle('show-map');
+      $('#viewToggle').setAttribute('aria-pressed', show);
+      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results']) $(sel).inert = show;
       $('#viewToggle').innerHTML = show ? `${icon('list', 18)} ${esc(t('list'))}` : `${icon('map', 18)} ${esc(t('map'))}`;
       if (show) { map.invalidateSize(); fit(); }
     });
@@ -370,7 +385,7 @@
     const band = $('#heroBand');
     const ro = new ResizeObserver(() => document.body.style.setProperty('--hero-h', `${band.getBoundingClientRect().bottom + scrollY}px`));
     ro.observe(band);
-    cleanup = () => { removeEventListener('resize', onResize); ro.disconnect(); map.remove(); };
+    cleanup = () => { alive = false; removeEventListener('resize', onResize); ro.disconnect(); map.remove(); };
     await load();
   }
 
@@ -383,7 +398,12 @@
       ['Water source', f.water_source], ['Road access', f.road_access], ['Soil type', f.soil_type],
       ['Electricity', f.electricity ? 'Yes' : null], ['Fenced', f.fenced ? 'Yes' : null], ['Borehole', f.borehole ? 'Yes' : null], ['Irrigation', f.irrigation ? 'Yes' : null],
     ].filter(([, v]) => v);
-    const dur = l.duration_min || l.duration_max ? `${l.duration_min ?? '–'} to ${l.duration_max ?? '–'} ${l.duration_unit || ''}` : '—';
+    const dur = (() => {
+      const a = l.duration_min, b = l.duration_max, unit = l.duration_unit || '';
+      if (a == null && b == null) return '—';
+      if (a != null && b != null && a !== b) return `${a} to ${b} ${unit}`;
+      return `${a ?? b} ${unit}`;
+    })();
     const canNegotiate = u && u.role === 'customer' && l.status === 'verified';
     main.innerHTML = `
       <div class="page">
@@ -393,7 +413,7 @@
           <div>
             <div class="gallery">
               ${l.photos.length ? `<img class="main" id="mainPhoto" src="${esc(l.photos[0].url)}" alt="Photo 1 of ${esc(l.title)}">` : '<div class="main skeleton" style="animation:none"></div>'}
-              ${l.photos.length > 1 ? `<div class="thumbs" role="list">${l.photos.map((p, i) => `<button type="button" role="listitem" data-src="${esc(p.url)}" data-i="${i + 1}" aria-current="${i === 0}" aria-label="Show photo ${i + 1}"><img src="${esc(p.url)}" alt=""></button>`).join('')}</div>` : ''}
+              ${l.photos.length > 1 ? `<div class="thumbs">${l.photos.map((p, i) => `<button type="button" data-src="${esc(p.url)}" data-i="${i + 1}" aria-current="${i === 0}" aria-label="Show photo ${i + 1}"><img src="${esc(p.url)}" alt=""></button>`).join('')}</div>` : ''}
             </div>
             <div class="row" style="margin-top:16px">${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''} ${typePills(l)} <span class="pill">${esc(t(l.land_type))}</span></div>
             <h1 style="margin-top:8px">${esc(l.title)}</h1>
@@ -640,7 +660,8 @@
           <div class="field"><label for="r_email">${esc(t('email'))}</label><input id="r_email" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="r_phone">${esc(t('phone'))}</label><input id="r_phone" name="phone" type="tel" autocomplete="tel" placeholder="+254…"></div>
           <div class="field"><label for="r_pw">${esc(t('password'))}</label><input id="r_pw" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="r_pw_hint"><span class="hint" id="r_pw_hint">At least 8 characters, with a letter and a number.</span></div>
-          <p class="error" role="alert" id="r_err"></p>
+          <p class="small muted">By signing up you agree to the <a href="#/terms">Terms</a> and the <a href="#/privacy">Privacy policy</a>.</p>
+        <p class="error" role="alert" id="r_err"></p>
           <button class="btn primary" type="submit" style="width:100%">${esc(t('register'))}</button>
         </form>
         <p class="small">Have an account? <a href="#/login">${esc(t('login'))}</a></p>
@@ -1011,7 +1032,7 @@
       const action = b.dataset.respond;
       if (action === 'counter') return offerDialog(null, { ...d.listing, price: open.price }, { counterOf: open.id });
       b.disabled = true;
-      try { await api(`/offers/${open.id}/respond`, { method: 'POST', body: { action } }); toast(`Offer ${action}ed.`); route(); } catch (err) { toast(err.message); }
+      try { await api(`/offers/${open.id}/respond`, { method: 'POST', body: { action } }); toast({ accept: 'Offer accepted.', decline: 'Offer declined.' }[action] || 'Offer updated.'); route(); } catch (err) { toast(err.message); b.disabled = false; }
     }));
     const no = $('#newOffer');
     if (no) no.addEventListener('click', () => offerDialog({ thread_id: id }, d.listing));
@@ -1028,15 +1049,73 @@
   async function viewNotifications() {
     const { results } = await api('/notifications');
     main.innerHTML = `<div class="page"><h1>${esc(t('notifications'))}</h1><div class="card">${results.length
-      ? results.map((n) => `<a class="notif ${n.read ? '' : 'unread'}" href="${esc(n.link || '#/')}"><strong>${esc(n.title)}</strong><div class="small">${esc(n.body)}</div><div class="small muted">${esc(when(n.created_at))}</div></a>`).join('')
+      ? results.map((n) => `<a class="notif ${n.read ? '' : 'unread'}" href="${esc(typeof n.link === 'string' && n.link.startsWith('#/') ? n.link : '#/')}"><strong>${esc(n.title)}</strong><div class="small">${esc(n.body)}</div><div class="small muted">${esc(when(n.created_at))}</div></a>`).join('')
       : empty('No notifications yet.')}</div></div>`;
     await api('/notifications/read', { method: 'POST' });
     refreshBell();
   }
 
+  // ---------- about, terms, privacy ----------
+  // Written to match what the app actually does today. Have a lawyer in Kenya or Rwanda review
+  // the Terms and Privacy pages before relying on them.
+  const PAGES = {
+    about: ['How LandLink works', `
+      <p>LandLink is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya and Rwanda.</p>
+      <h2>What "checked" means</h2>
+      <p>A listing only appears once an administrator has looked at the title deed and the owner's ID. The badge on each listing says how far the checking went:</p>
+      <ol>
+        <li><strong>Docs checked.</strong> The deed and ID were reviewed, and no other listing uses the same deed number.</li>
+        <li><strong>Title confirmed.</strong> An official title search (Ardhisasa in Kenya, NLA or Irembo in Rwanda) confirmed the owner. The search reference is recorded.</li>
+        <li><strong>Site visited.</strong> Someone from LandLink visited the land.</li>
+      </ol>
+      <p>Separately, an owner can photograph the land on site. The phone's GPS position must be within 300 metres of the map pin, and the badge says so. Editing a live listing sends it back for checking.</p>
+      <h2>What LandLink does not do</h2>
+      <p>It does not take payments, hold money, draw up agreements or guarantee a title. Visit the land, run your own title search and have a lawyer read anything before you pay or sign.</p>`],
+    terms: ['Terms of use', `
+      <p>By creating an account or using LandLink you agree to these terms.</p>
+      <h2>The service</h2>
+      <p>LandLink lets landowners publish listings and lets visitors contact them. LandLink is not a party to any lease, sale or partnership agreed through the site, takes no payment and gives no legal, financial or surveying advice.</p>
+      <h2>Your account</h2>
+      <p>Give accurate details and keep your password private. Sellers must confirm their email address before they can publish. You are responsible for what happens under your account.</p>
+      <h2>Listings</h2>
+      <p>You may list only land you own or are authorised to offer. The title deed and ID you upload must be genuine and belong to you. Listings that are misleading, duplicated, fraudulent or not what they claim to be can be rejected or removed, and accounts can be suspended.</p>
+      <h2>Checks are not guarantees</h2>
+      <p>Verification badges describe the checks that were made on a given date. They are not a guarantee of title, boundaries, size or condition.</p>
+      <h2>Conduct</h2>
+      <p>Do not use the site to deceive, harass or pressure others, to scrape it in bulk, or to interfere with how it works.</p>`],
+    privacy: ['Privacy', `
+      <p>This page says what LandLink collects and why.</p>
+      <h2>What we collect</h2>
+      <ul>
+        <li><strong>Account:</strong> name, email address, phone number (optional) and a hashed password.</li>
+        <li><strong>Listings:</strong> the details, photos, map pin and contact details you enter. Contact details are shown only to logged-in users.</li>
+        <li><strong>Verification documents:</strong> the title deed and your ID or passport. They are stored privately and can be opened only by you and administrators. The ID is never shown to anyone else. The title deed is shown to the public only if you choose "Show title deed to customers".</li>
+        <li><strong>On-site check:</strong> if you do one, the photo and your phone's GPS position at that moment. Only you and administrators see them; the public sees only whether the check passed.</li>
+        <li><strong>Messages and offers</strong> between you and the other person in a conversation, and notifications about them.</li>
+        <li><strong>Assistant:</strong> what you type to the assistant is processed by our server and, when the AI mode is switched on, sent to an AI provider (OpenRouter) to write the reply.</li>
+        <li><strong>Location:</strong> "Near me" uses your device's position in your browser to filter results; we do not store it.</li>
+      </ul>
+      <h2>Cookies and third parties</h2>
+      <p>One cookie keeps you logged in. We use no advertising or analytics trackers. Map tiles come from OpenStreetMap and Esri, the map code from unpkg, address search from Nominatim, and verification emails go through Brevo. Those services receive the request details a browser normally sends.</p>
+      <h2>Who sees what</h2>
+      <p>We do not sell personal data. Administrators see what they need to review listings and reports.</p>
+      <h2>Your choices</h2>
+      <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site.</p>`],
+  };
+  function viewPage(kind) {
+    const [title, body] = PAGES[kind];
+    main.innerHTML = `<div class="page prose"><h1>${esc(title)}</h1>${body}</div>`;
+  }
+
   // ---------- admin ----------
   let adminTab = 'queue';
   async function viewAdmin() {
+    try { await renderAdmin(); } catch (e) {
+      main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`;
+      $('#retryBtn').addEventListener('click', viewAdmin);
+    }
+  }
+  async function renderAdmin() {
     const s = await api('/admin/stats');
     main.innerHTML = `
       <div class="page">
@@ -1084,8 +1163,11 @@
         <td>${r.status === 'open' ? '<div class="row"><button class="btn small" data-act="dismiss">Dismiss</button><button class="btn small danger" data-act="takedown">Take down</button></div>' : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card">${empty('No reports.')}</div>`;
       pane.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-act]'); if (!b) return;
-        await api(`/admin/reports/${b.closest('[data-id]').dataset.id}/resolve`, { method: 'POST', body: { takedown: b.dataset.act === 'takedown' } });
-        toast('Report resolved.'); viewAdmin();
+        b.disabled = true;
+        try {
+          await api(`/admin/reports/${b.closest('[data-id]').dataset.id}/resolve`, { method: 'POST', body: { takedown: b.dataset.act === 'takedown' } });
+          toast('Report resolved.'); viewAdmin();
+        } catch (err) { toast(err.message); b.disabled = false; }
       });
     } else {
       const { results } = await api('/admin/users');
@@ -1094,8 +1176,11 @@
         <td>${u.role === 'admin' ? '' : `<button class="btn small ${u.suspended ? '' : 'danger'}" data-suspend="${u.suspended ? 0 : 1}">${u.suspended ? 'Reinstate' : 'Suspend'}</button>`}</td></tr>`).join('')}</tbody></table></div>`;
       pane.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-suspend]'); if (!b) return;
-        await api(`/admin/users/${b.closest('[data-id]').dataset.id}/suspend`, { method: 'POST', body: { suspended: b.dataset.suspend === '1' } });
-        toast(b.dataset.suspend === '1' ? 'User suspended. Their live listings were paused.' : 'User reinstated.'); viewAdmin();
+        b.disabled = true;
+        try {
+          await api(`/admin/users/${b.closest('[data-id]').dataset.id}/suspend`, { method: 'POST', body: { suspended: b.dataset.suspend === '1' } });
+          toast(b.dataset.suspend === '1' ? 'User suspended. Their live listings were paused.' : 'User reinstated.'); viewAdmin();
+        } catch (err) { toast(err.message); b.disabled = false; }
       });
     }
   }
@@ -1118,29 +1203,33 @@
   function toggleChat(open) {
     $('#chatPanel').classList.toggle('hidden', !open);
     $('#chatFab').setAttribute('aria-expanded', open);
-    if (open) { renderChat(); $('#chatInput').focus(); }
+    if (open) { renderChat(); $('#chatInput').focus(); } else if ($('#chatPanel').contains(document.activeElement)) $('#chatFab').focus();
   }
+  $('#chatPanel').addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleChat(false); });
+  let chatBusy = false;
   $('#chatFab').addEventListener('click', () => toggleChat($('#chatPanel').classList.contains('hidden')));
   $('#chatClose').addEventListener('click', () => toggleChat(false));
   chatLog.addEventListener('click', (e) => { if (e.target.closest('a') && innerWidth <= 500) toggleChat(false); });
   $('#chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = $('#chatInput');
-    const message = input.value.trim(); if (!message) return;
-    input.value = '';
+    const message = input.value.trim(); if (!message || chatBusy) return;
+    chatBusy = true; input.value = '';
     const prior = chat.history;
     chat.history = [...prior, { role: 'user', content: message }];
     renderChat();
     chatLog.insertAdjacentHTML('beforeend', '<div class="bubble" id="typing"><span class="typing" aria-label="Assistant is typing"><i></i><i></i><i></i></span></div>');
     chatLog.scrollTop = chatLog.scrollHeight;
+    let failed = null;
     try {
       const r = await api('/chat', { method: 'POST', body: { message, history: prior.map(({ role, content }) => ({ role, content })) } });
       chat.history = [...chat.history, { role: 'assistant', content: r.reply, listings: r.listings }];
-      $('#chatSource').textContent = r.source === 'ai' ? '· AI' : '· basic mode';
-    } catch (err) {
-      chat.history = [...chat.history, { role: 'assistant', content: err.message }];
-    }
+      $('#chatSource').textContent = r.source === 'ai' ? '· AI' : '· search only';
+    } catch (err) { failed = err.message; }
+    chatBusy = false;
     renderChat();
+    if (failed) chatLog.insertAdjacentHTML('beforeend', `<div class="bubble error-bubble" role="alert">${esc(failed)}</div>`);
+    chatLog.scrollTop = chatLog.scrollHeight;
   });
 
   // ---------- boot ----------
