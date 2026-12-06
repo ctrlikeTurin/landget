@@ -137,7 +137,7 @@ describe('email verification', () => {
 describe('password reset', () => {
   const linkFor = (email) => {
     const m = [...outbox].reverse().find((x) => x.to === email && /Reset your/.test(x.subject));
-    return m && m.text.match(/#\/reset\/([a-f0-9]{64})/)[1];
+    return m && m.text.match(/\/reset\/([a-f0-9]{64})/)[1];
   };
   test('a reset link sets a new password once, and an unknown address leaks nothing', async () => {
     const a = request.agent(app);
@@ -249,6 +249,37 @@ describe('search', () => {
     await lender.post(`/api/listings/${listingId}/pause`).expect(200);
     assert.equal((await request(app).get('/api/listings')).body.total, 0);
     await lender.post(`/api/listings/${listingId}/resume`).expect(200);
+  });
+});
+
+describe('real URLs for search engines and link previews', () => {
+  test('a listing page carries its own title, description and canonical link', async () => {
+    const r = await request(app).get(`/listing/${listingId}`).expect(200);
+    assert.match(r.text, /<title>Test farm near Eldoret · LandLink<\/title>/);
+    assert.match(r.text, /<meta name="description" content="4 acres of agricultural land in Eldoret/);
+    assert.match(r.text, new RegExp(`<link rel="canonical" href="[^"]*/listing/${listingId}">`));
+    assert.doesNotMatch(r.text, /noindex/);
+  });
+  test('unknown or unpublished pages are 404 and kept out of the index', async () => {
+    const gone = await request(app).get('/listing/999999').expect(200);
+    assert.match(gone.text, /noindex/);
+    await request(app).get('/no-such-page').expect(404);
+    const login = await request(app).get('/login').expect(200);
+    assert.match(login.text, /noindex/);
+  });
+  test('sitemap lists verified listings and robots.txt points to it', async () => {
+    const s = await request(app).get('/sitemap.xml').expect(200);
+    assert.match(s.text, new RegExp(`/listing/${listingId}<`));
+    assert.match((await request(app).get('/robots.txt').expect(200)).text, /Sitemap: .*\/sitemap\.xml/);
+  });
+  test('page text from a listing is escaped in the tags', async () => {
+    const before = await db.get('SELECT title FROM listings WHERE id = ?', listingId);
+    await db.run('UPDATE listings SET title = ? WHERE id = ?', 'Farm "A" <b>x</b>', listingId);
+    try {
+      const r = await request(app).get(`/listing/${listingId}`);
+      assert.doesNotMatch(r.text, /<b>x<\/b>/);
+      assert.match(r.text, /Farm &quot;A&quot; &lt;b&gt;x&lt;\/b&gt;/);
+    } finally { await db.run('UPDATE listings SET title = ? WHERE id = ?', before.title, listingId); }
   });
 });
 

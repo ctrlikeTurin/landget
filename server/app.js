@@ -85,8 +85,15 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 if (storage.publicDir) app.use('/uploads', express.static(storage.publicDir, { maxAge: '7d', index: false }));
 // index.html must always revalidate so new deploys show up; JS/CSS can be cached for an hour.
 app.use(express.static(path.join(__dirname, '..', 'public'), {
+  index: false, // "/" goes through servePage so it gets its canonical link and share tags
   setHeaders: (res, file) => res.set('Cache-Control', file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600'),
 }));
+
+// Real URLs for the single-page app, plus what search engines ask for.
+const pages = require('./lib/pages');
+app.get('/robots.txt', pages.robots);
+app.get('/sitemap.xml', pages.sitemap);
+app.get('/{*splat}', pages.servePage);
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {

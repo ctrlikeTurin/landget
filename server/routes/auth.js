@@ -110,7 +110,7 @@ router.post('/forgot-password', codeLimiter, async (req, res) => {
       await sendMail(user.email, 'Reset your LandLink password',
         `Use this link to choose a new password. It works once and expires in one hour:
 
-${base}/#/reset/${token}
+${base}/reset/${token}
 
 If you didn't ask for this, ignore this email and your password stays as it is.`);
     } catch (e) { console.warn('[mail] reset email failed:', e.message); }
