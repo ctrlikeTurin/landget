@@ -64,7 +64,7 @@
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
   };
   const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">Owner on site</span>';
-  const coverImg = (l, cls = '') => (l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" class="${cls}">` : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
+  const coverImg = (l, cls = '') => (l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" decoding="async" width="400" height="300" class="${cls}">` : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
   const loading = () => `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
   const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><p><strong>${esc(title)}</strong></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
   const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -192,6 +192,8 @@
     [/^#\/listing\/(\d+)$/, viewDetail],
     [/^#\/login$/, viewLogin],
     [/^#\/register$/, viewRegister],
+    [/^#\/forgot$/, viewForgot],
+    [/^#\/reset\/([a-f0-9]{64})$/, (m) => viewReset(m[1])],
     [/^#\/verify$/, viewVerify, 'any'],
     [/^#\/dashboard$/, viewDashboard, 'lender'],
     [/^#\/new$/, (m) => viewForm(m, null), 'lender'],
@@ -630,12 +632,13 @@
     main.innerHTML = `
       <div class="page"><div class="card pad auth">
         <h1>${esc(t('login'))}</h1>
-        <form id="loginForm" novalidate>
+        <form id="loginForm">
           <div class="field"><label for="l_email">${esc(t('email'))}</label><input id="l_email" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="l_pw">${esc(t('password'))}</label><input id="l_pw" name="password" type="password" autocomplete="current-password" required></div>
           <p class="error" role="alert" id="l_err"></p>
           <button class="btn primary" type="submit" style="width:100%">${esc(t('login'))}</button>
         </form>
+        <p class="small"><a href="#/forgot">Forgot your password?</a></p>
         <p class="small">New here? <a href="#/register">${esc(t('register'))}</a></p>
       </div></div>`;
     $('#loginForm').addEventListener('submit', async (e) => {
@@ -645,11 +648,51 @@
       try { const { user } = await api('/auth/login', { method: 'POST', body: Object.fromEntries(fd) }); afterLogin(user); } catch (err) { $('#l_err').textContent = err.message; } finally { btn.disabled = false; }
     });
   }
+  function viewForgot() {
+    main.innerHTML = `
+      <div class="page"><div class="card pad auth">
+        <h1>Reset your password</h1>
+        <p class="small muted">Enter the email address you signed up with. If there is an account for it, we will send a link that lets you choose a new password.</p>
+        <form id="forgotForm">
+          <div class="field"><label for="f_email">${esc(t('email'))}</label><input id="f_email" name="email" type="email" autocomplete="email" required></div>
+          <p class="error" role="alert" id="f_err"></p>
+          <button class="btn primary" type="submit" style="width:100%">Send reset link</button>
+        </form>
+        <p class="small"><a href="#/login">Back to log in</a></p>
+      </div></div>`;
+    $('#forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('button', e.target); btn.disabled = true;
+      try {
+        await api('/auth/forgot-password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+        e.target.innerHTML = '<p role="status"><strong>Check your email.</strong> If there is an account for that address, a reset link is on its way. It works once and expires in an hour.</p>';
+      } catch (err) { $('#f_err').textContent = err.message; btn.disabled = false; }
+    });
+  }
+  function viewReset(token) {
+    main.innerHTML = `
+      <div class="page"><div class="card pad auth">
+        <h1>Choose a new password</h1>
+        <form id="resetForm">
+          <div class="field"><label for="n_pw">New password</label><input id="n_pw" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="n_pw_hint"><span class="hint" id="n_pw_hint">At least 8 characters, with a letter and a number.</span></div>
+          <p class="error" role="alert" id="n_err"></p>
+          <button class="btn primary" type="submit" style="width:100%">Save password</button>
+        </form>
+      </div></div>`;
+    $('#resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = $('button', e.target); btn.disabled = true;
+      try {
+        await api('/auth/reset-password', { method: 'POST', body: { token, password: new FormData(e.target).get('password') } });
+        toast('Password changed. Log in with the new one.'); location.hash = '#/login';
+      } catch (err) { $('#n_err').textContent = err.message; btn.disabled = false; }
+    });
+  }
   function viewRegister() {
     main.innerHTML = `
       <div class="page"><div class="card pad auth">
         <h1>${esc(t('register'))}</h1>
-        <form id="regForm" novalidate>
+        <form id="regForm">
           <fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend>
             <div class="role-pick">
               <label><input type="radio" name="role" value="customer" checked> <span>${esc(t('role_customer'))}</span></label>
@@ -683,7 +726,7 @@
         <h1>Verify your email</h1>
         <p>Enter the 6-digit code sent to <strong>${esc(u.email)}</strong>. Check your spam folder too.</p>
         ${u.role === 'lender' ? '<p class="notice">You need a verified email before you can list land.</p>' : ''}
-        <form id="verifyForm" novalidate>
+        <form id="verifyForm">
           <div class="field"><label for="v_code">Verification code</label><input id="v_code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
           <p class="error" role="alert" id="v_err"></p>
           <button class="btn primary" type="submit" style="width:100%">Verify</button>
@@ -777,7 +820,7 @@
         <p><a href="#/dashboard">← ${esc(t('dashboard'))}</a></p>
         <h1>${l ? `${esc(t('edit'))}: ${esc(l.title)}` : esc(t('new_listing'))}</h1>
         ${l && ['verified', 'rejected'].includes(l.status) ? '<p class="notice">Saving changes will send this listing back for verification. It will be hidden until an admin approves it again.</p>' : ''}
-        <form id="listingForm" class="card pad" novalidate>
+        <form id="listingForm" class="card pad">
           <fieldset><legend>Basics</legend>
             <div class="field"><label for="i_title">Title</label><input id="i_title" name="title" required minlength="5" maxlength="120" value="${val('title')}" placeholder="e.g. 5 acres of fertile farmland near Nakuru"></div>
             <div class="field"><label for="i_description">${esc(t('description'))}</label><textarea id="i_description" name="description" maxlength="5000">${val('description')}</textarea></div>
@@ -819,7 +862,10 @@
               <span class="hint" id="gpsHint">Standing on the land? Use your phone's GPS for the most accurate pin.</span></p>
             <div id="pickMap" class="pick-map" aria-label="Map: click to place the pin"></div>
             <p class="small muted" id="latlng">${l && l.lat != null ? `Pin: ${l.lat.toFixed(5)}, ${l.lng.toFixed(5)}` : 'No pin placed yet.'}</p>
-            <input type="hidden" name="lat" value="${val('lat')}"><input type="hidden" name="lng" value="${val('lng')}">
+            <div class="grid2">
+              <div class="field"><label for="i_lat">Latitude</label><input id="i_lat" name="lat" type="number" step="any" min="-90" max="90" inputmode="decimal" value="${val('lat')}"></div>
+              <div class="field"><label for="i_lng">Longitude</label><input id="i_lng" name="lng" type="number" step="any" min="-180" max="180" inputmode="decimal" value="${val('lng')}"><span class="hint">Click the map, use your location, or type the coordinates.</span></div>
+            </div>
           </fieldset>
 
           <fieldset><legend>${esc(t('permitted'))}</legend>${checks('permitted_uses', meta.permitted, l ? l.permitted_uses : [])}</fieldset>
@@ -879,6 +925,12 @@
     }
     if (pin) pin.on('dragend', () => { const p = pin.getLatLng(); setPin(p.lat, p.lng); });
     map.on('click', (e) => setPin(e.latlng.lat, e.latlng.lng));
+    const typedPin = () => {
+      const la = parseFloat(form.elements.lat.value), ln = parseFloat(form.elements.lng.value);
+      if (Number.isFinite(la) && Number.isFinite(ln) && Math.abs(la) <= 90 && Math.abs(ln) <= 180) setPin(la, ln, 14);
+    };
+    form.elements.lat.addEventListener('change', typedPin);
+    form.elements.lng.addEventListener('change', typedPin);
     cleanup = () => map.remove();
 
     async function geocode() {
@@ -1120,8 +1172,8 @@
     main.innerHTML = `
       <div class="page">
         <h1>${esc(t('admin'))}</h1>
-        <div class="tabs" role="tablist">
-          ${[['queue', `Review queue (${s.pending})`], ['reports', `Reports (${s.open_reports})`], ['users', `Users (${s.users})`]].map(([k, l]) => `<button role="tab" type="button" data-tab="${k}" aria-selected="${adminTab === k}">${esc(l)}</button>`).join('')}
+        <div class="tabs" role="group" aria-label="Admin sections">
+          ${[['queue', `Review queue (${s.pending})`], ['reports', `Reports (${s.open_reports})`], ['users', `Users (${s.users})`]].map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${adminTab === k}">${esc(l)}</button>`).join('')}
         </div>
         <div id="adminPane">${loading()}</div>
       </div>`;
