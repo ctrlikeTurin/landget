@@ -16,6 +16,16 @@ app.set('trust proxy', 1); // Render sits behind one proxy
 const ready = Promise.all([db.ready, storage.ready]);
 app.use((_req, _res, next) => { ready.then(() => next(), next); });
 
+// The Cloudflare front door (cloudflare/pages/_worker.js) forwards the visitor's real IP in a header,
+// signed with a shared secret. Without this every visitor behind it would share one rate-limit bucket.
+// Ignored unless PROXY_SECRET is set and matches, so nobody can spoof their address.
+app.use((req, _res, next) => {
+  const secret = process.env.PROXY_SECRET;
+  const ip = req.get('x-client-ip');
+  if (secret && ip && req.get('x-proxy-secret') === secret) Object.defineProperty(req, 'ip', { value: ip, configurable: true });
+  next();
+});
+
 app.use(helmet({
   contentSecurityPolicy: {
     useDefaults: true,

@@ -34,5 +34,7 @@ services:
         sync: false
       - key: MAIL_FROM             # sender address verified in Brevo
         sync: false
+      - key: PROXY_SECRET          # optional; same value as the Cloudflare Pages secret, gives per-visitor rate limits
+        sync: false
       - key: APP_URL
         sync: false

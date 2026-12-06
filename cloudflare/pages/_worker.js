@@ -12,13 +12,17 @@ const WAKE_DEADLINE_MS = 55000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const headers = new Headers();
     for (const h of KEEP) {
       const v = request.headers.get(h);
       if (v !== null) headers.set(h, v);
     }
+    // Tell the server who the visitor really is, so rate limits are per person. Needs the PROXY_SECRET
+    // secret on both sides: npx wrangler pages secret put PROXY_SECRET --project-name farm-answer
+    const ip = request.headers.get('cf-connecting-ip');
+    if (env && env.PROXY_SECRET && ip) { headers.set('x-client-ip', ip); headers.set('x-proxy-secret', env.PROXY_SECRET); }
     const hasBody = !['GET', 'HEAD'].includes(request.method);
     // Bodies can only be sent once, so buffer them to allow retries while Render wakes.
     const body = hasBody ? await request.arrayBuffer() : undefined;
