@@ -134,6 +134,33 @@ describe('email verification', () => {
   });
 });
 
+describe('password reset', () => {
+  const linkFor = (email) => {
+    const m = [...outbox].reverse().find((x) => x.to === email && /Reset your/.test(x.subject));
+    return m && m.text.match(/#\/reset\/([a-f0-9]{64})/)[1];
+  };
+  test('a reset link sets a new password once, and an unknown address leaks nothing', async () => {
+    const a = request.agent(app);
+    await a.post('/api/auth/forgot-password').send({ email: 'nobody-here@t.test' }).expect(200);
+    assert.equal(linkFor('nobody-here@t.test'), undefined);
+    await a.post('/api/auth/forgot-password').send({ email: 'customer@t.test' }).expect(200);
+    const token = linkFor('customer@t.test');
+    assert.ok(token);
+    await a.post('/api/auth/reset-password').send({ token, password: 'short' }).expect(400);
+    await a.post('/api/auth/reset-password').send({ token, password: 'NewPassw0rd!' }).expect(200);
+    await a.post('/api/auth/reset-password').send({ token, password: 'Another1Pass' }).expect(400); // used
+    await a.post('/api/auth/login').send({ email: 'customer@t.test', password: 'Passw0rd!' }).expect(401);
+    await a.post('/api/auth/login').send({ email: 'customer@t.test', password: 'NewPassw0rd!' }).expect(200);
+  });
+  test('an expired or made-up token is refused', async () => {
+    await request(app).post('/api/auth/reset-password').send({ token: 'a'.repeat(64), password: 'NewPassw0rd!' }).expect(400);
+    await request(app).post('/api/auth/forgot-password').send({ email: 'lender@t.test' }).expect(200);
+    const token = linkFor('lender@t.test');
+    await db.run('UPDATE users SET reset_expires = ? WHERE email = ?', Date.now() - 1000, 'lender@t.test');
+    await request(app).post('/api/auth/reset-password').send({ token, password: 'NewPassw0rd!' }).expect(400);
+  });
+});
+
 describe('listing permissions', () => {
   test('customers cannot create listings', async () => {
     await listingForm(customer.post('/api/listings')).expect(403);

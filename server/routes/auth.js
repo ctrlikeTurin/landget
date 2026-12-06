@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
@@ -5,7 +6,7 @@ const db = require('../db');
 const { issue, COOKIE, requireAuth } = require('../middleware/auth');
 const v = require('../lib/validate');
 const { checkEmail } = require('../lib/email');
-const { configured } = require('../lib/mail');
+const { configured, sendMail } = require('../lib/mail');
 const { sendCode, confirmCode, secondsUntilResend } = require('../lib/verification');
 
 const router = express.Router();
@@ -22,6 +23,9 @@ const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.ph
   // Reported as verified when no mail provider is set up, because nobody could receive a code.
   email_verified: !!u.email_verified || (process.env.NODE_ENV !== 'test' && !configured()) });
 
+const passwordProblem = (pw) => (pw.length < 8 || !/[A-Za-z]/.test(pw) || !/\d/.test(pw)
+  ? 'Password must be at least 8 characters and include a letter and a number.' : null);
+
 const codeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: process.env.NODE_ENV === 'test' ? 1000 : 20,
@@ -37,9 +41,7 @@ router.post('/register', loginLimiter, async (req, res) => {
   const phone = v.str(b.phone, 'Phone', { max: 30 }) || null;
   const role = v.oneOf(b.role, 'Role', ['lender', 'customer']); // admins are created only by the seed
   const password = String(b.password || '');
-  if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-    return res.status(400).json({ error: 'Password must be at least 8 characters and include a letter and a number.' });
-  }
+  if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
   if (await db.get('SELECT 1 FROM users WHERE email = ?', email)) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
   }
@@ -90,6 +92,43 @@ router.post('/change-email', requireAuth, codeLimiter, async (req, res) => {
   await db.run('UPDATE users SET email = ? WHERE id = ?', email, req.user.id);
   const user = { ...req.user, email };
   res.json({ user: publicUser(user), verification_sent: await sendCode(user) });
+});
+
+// Password reset: a single-use link, valid for an hour, stored only as a hash.
+// The answer never says whether the address has an account.
+const RESET_TTL_MS = 60 * 60 * 1000;
+const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
+
+router.post('/forgot-password', codeLimiter, async (req, res) => {
+  const email = v.email(req.body && req.body.email);
+  const user = await db.get('SELECT id, email, suspended FROM users WHERE email = ?', email);
+  if (user && !user.suspended) {
+    const token = crypto.randomBytes(32).toString('hex');
+    await db.run('UPDATE users SET reset_hash = ?, reset_expires = ? WHERE id = ?', sha(token), Date.now() + RESET_TTL_MS, user.id);
+    const base = String(process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    try {
+      await sendMail(user.email, 'Reset your LandLink password',
+        `Use this link to choose a new password. It works once and expires in one hour:
+
+${base}/#/reset/${token}
+
+If you didn't ask for this, ignore this email and your password stays as it is.`);
+    } catch (e) { console.warn('[mail] reset email failed:', e.message); }
+  }
+  res.json({ ok: true });
+});
+
+router.post('/reset-password', codeLimiter, async (req, res) => {
+  const token = String((req.body && req.body.token) || '');
+  const password = String((req.body && req.body.password) || '');
+  if (passwordProblem(password)) return res.status(400).json({ error: passwordProblem(password) });
+  const bad = { error: 'This reset link is invalid or has expired. Ask for a new one.' };
+  if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json(bad);
+  // One statement: the link works once, and only before it expires.
+  const done = await db.run('UPDATE users SET password_hash = ?, reset_hash = NULL, reset_expires = NULL WHERE reset_hash = ? AND reset_expires > ?',
+    bcrypt.hashSync(password, 10), sha(token), Date.now());
+  if (!done.changes) return res.status(400).json(bad);
+  res.json({ ok: true });
 });
 
 router.post('/logout', (_req, res) => {
