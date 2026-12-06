@@ -349,3 +349,4 @@ th { font-weight: 600; color: var(--muted); font-size: .82rem; }
 .prose h2 { margin: 1.6em 0 .4em; }
 .prose p, .prose li { line-height: 1.65; }
 .error-bubble { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); color: var(--danger); }
+.foot-inner .lang select { width: auto; min-height: 32px; padding: 2px 8px; font-size: .85rem; }

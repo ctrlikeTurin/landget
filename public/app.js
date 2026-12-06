@@ -39,7 +39,8 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3500);
   }
 
-  const num = (n) => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  document.documentElement.lang = I18N[lang] ? lang : 'en';
+  const num = (n) => Number(n).toLocaleString(lang === 'sw' ? 'sw-KE' : 'en-US', { maximumFractionDigits: 2 });
   const shortNum = (n) => (n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${+(n / 1e3).toFixed(0)}k` : String(n));
   const priceText = (l) => (l.price === 0 && l.listing_types.includes('partnership')
     ? t('profit_share')
@@ -106,6 +107,13 @@
     root.dataset.theme = dark ? 'light' : 'dark';
     try { localStorage.setItem('ll_theme', root.dataset.theme); } catch { /* ignore */ }
   });
+
+  // ---------- language ----------
+  const langSel = $('#langSel');
+  if (langSel) {
+    langSel.value = I18N[lang] ? lang : 'en';
+    langSel.addEventListener('change', () => { try { localStorage.setItem('ll_lang', langSel.value); } catch { /* ignore */ } location.reload(); });
+  }
 
   // ---------- background video ----------
   const CLIPS = ['sunrise', 'meadow', 'sunset'];
