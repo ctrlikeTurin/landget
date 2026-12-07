@@ -47,6 +47,7 @@ app.use(express.urlencoded({ extended: false, limit: '200kb' }));
 app.use((req, _res, next) => { if (!req.body) req.body = {}; next(); }); // Express 5 leaves it undefined
 app.use(cookieParser());
 app.use(loadUser);
+app.use(require('./lib/activity').record);
 
 // Public addresses that proxy to this server (e.g. the Cloudflare Pages front door), from APP_URL.
 const PUBLIC_ORIGINS = String(process.env.APP_URL || '').split(',').map((u) => {

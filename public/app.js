@@ -14,13 +14,13 @@
   const main = $('#main');
   const state = { user: null, meta: null };
 
-  async function api(path, opts = {}) {
+  async function api(url, opts = {}) {
     const o = { credentials: 'same-origin', headers: {}, ...opts };
     if (o.body && !(o.body instanceof FormData)) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
     let r;
-    try { r = await fetch(`/api${path}`, o); } catch { throw new Error(t('offline')); }
+    try { r = await fetch(`/api${url}`, o); } catch { throw new Error(t('offline')); }
     const data = await r.json().catch(() => ({}));
-    if (r.status === 401 && state.user && !path.startsWith('/auth/')) {
+    if (r.status === 401 && state.user && !url.startsWith('/auth/')) {
       // The cookie expired while the page was open: send them to log in and bring them back here.
       state.user = null; sessionStorage.setItem('ll_next', path()); renderNav(); toast(t('session_expired')); go('#/login');
     }
@@ -146,6 +146,9 @@
       + (u
         ? `<span class="who">${esc(u.name)}</span><button type="button" id="logoutBtn"><span class="ico">${icon('out')}</span>${esc(t('logout'))}</button>`
         : [['#/login', t('login')], ['#/register', t('register')]].map(item).join(''));
+    $('#addListing').classList.toggle('hidden', !!u && u.role !== 'lender');
+    $('#addListing').setAttribute('href', u ? '/new' : '/register');
+    $('#addListing').textContent = t('add_listing');
     $('#bellBtn').classList.toggle('hidden', !u);
     const lo = $('#logoutBtn');
     if (lo) lo.addEventListener('click', async () => { lo.disabled = true; try { await api('/auth/logout', { method: 'POST' }); } catch (e) { lo.disabled = false; return toast(e.message); } state.user = null; sessionStorage.removeItem('ll_chat'); renderNav(); go('#/'); });
@@ -261,6 +264,9 @@
     const href = a.getAttribute('href');
     if (/^#\//.test(href)) { e.preventDefault(); go(href); } else if (INTERNAL.test(href)) { e.preventDefault(); go('#' + href); }
   });
+  $('.brand').addEventListener('click', () => { browseState.q = ''; browseState.filters = {}; browseState.near = null; browseState.all = false; sessionStorage.removeItem('ll_browse'); });
+  // The top bar is see-through over the front-page video until the page is scrolled.
+  addEventListener('scroll', () => document.body.classList.toggle('scrolled', scrollY > 24), { passive: true });
   // The skip link targets #main, which on a hash router would be read as a route.
   $('.skip').addEventListener('click', (e) => { e.preventDefault(); main.focus(); });
 
@@ -275,7 +281,7 @@
     main.innerHTML = `
       <div class="browse" id="browse">
         <div class="hero-band" id="heroBand">
-          <header class="hero"><h1>${esc(t('tagline'))}</h1></header>
+          <header class="hero"><h1>${esc(t('tagline'))}</h1><p>${esc(t('hero_sub'))}</p></header>
           <div class="searchbar">
             <form id="searchForm" role="search">
               <label for="q" class="sr-only">${esc(t('search'))}</label>
@@ -306,12 +312,17 @@
             <button class="btn primary small" type="submit">${esc(t('search'))}</button>
           </form>
           <div class="result-head">
-            <strong id="count" aria-live="polite"></strong>
+            <h2 id="count" aria-live="polite"></h2>
             <label class="row small"><span class="sr-only">${esc(t('sort'))}</span>
               <select id="sort" name="sort">${['newest', 'price_asc', 'price_desc', 'size_asc', 'size_desc'].map((s) => `<option value="${s}">${esc(t(s))}</option>`).join('')}</select>
             </label>
           </div>
           <div class="results" id="results"></div>
+        <div id="landing" class="hidden">
+          <p class="center"><button class="btn" type="button" id="seeAll"></button></p>
+          <section aria-labelledby="typesTitle"><h2 id="typesTitle">${esc(t('by_type'))}</h2><div class="tiles" id="tiles"></div></section>
+          ${!state.user || state.user.role === 'lender' ? `<section class="sell"><h2>${esc(t('sell_title'))}</h2><p>${esc(t('sell_text'))}</p><a class="btn" href="${state.user ? '#/new' : '#/register'}">${esc(t('add_listing'))}</a></section>` : ''}
+        </div>
         <div class="map-wrap"><div id="map" class="map" role="region" aria-label="Map of listings"></div></div>
         <button class="btn primary map-toggle" type="button" id="viewToggle">${icon('map', 18)} ${esc(t('map'))}</button>
       </div>`;
@@ -336,8 +347,29 @@
       if (markers.has(id)) { const [mk, l] = markers.get(id); mk.setIcon(priceIcon(l, true)); }
     }
 
+    // The front page until someone searches: a few new listings, land types and the seller invitation.
+    const isLanding = () => !browseState.q && !browseState.near && !browseState.all
+      && !Object.entries(browseState.filters).some(([k, v]) => v && k !== 'sort');
+    function setMode(landing) {
+      $('#browse').classList.toggle('landing', landing);
+      $('#landing').classList.toggle('hidden', !landing);
+      document.body.classList.toggle('is-home', landing);
+      syncVideo();
+    }
+    function drawTiles(data) {
+      const complete = data.total <= data.results.length; // only show counts we can stand behind
+      $('#tiles').innerHTML = state.meta.land_types.map((type) => {
+        const mine = data.results.filter((l) => l.land_type === type);
+        if (!mine.length) return '';
+        const cover = mine.find((l) => l.cover);
+        return `<button type="button" class="tile" data-type="${esc(type)}">${cover ? `<img src="${esc(cover.cover)}" alt="" loading="lazy">` : ''}<span><strong>${esc(t(type))}</strong>${complete ? `<small>${esc(t(mine.length === 1 ? 'result_one' : 'results', { n: mine.length }))}</small>` : ''}</span></button>`;
+      }).join('');
+    }
+
     async function load() {
       const my = ++seq;
+      const landing = isLanding();
+      setMode(landing);
       const params = new URLSearchParams();
       if (browseState.q) params.set('q', browseState.q);
       for (const [k, v] of Object.entries(browseState.filters)) if (v) params.set(k, v);
@@ -351,17 +383,22 @@
       let data;
       try { data = await api(`/listings?${params}`); } catch (e) { if (alive && my === seq) $('#results').innerHTML = empty(e.message); return; }
       if (!alive || my !== seq) return; // left the page, or a newer search started
-      $('#count').textContent = t('results', { n: data.total });
+      $('#count').textContent = landing ? t('newest_land') : t(data.total === 1 ? 'result_one' : 'results', { n: data.total });
+      if (landing) {
+        drawTiles(data);
+        $('#seeAll').textContent = t('see_all', { n: data.total });
+        $('#seeAll').classList.toggle('hidden', data.total <= 6);
+      }
       cluster.clearLayers(); markers.clear();
       if (!data.results.length) { $('#results').innerHTML = empty(t('no_results'), t('no_results_hint')); return; }
-      $('#results').innerHTML = data.results.map((l) => `
+      $('#results').innerHTML = (landing ? data.results.slice(0, 6) : data.results).map((l) => `
         <a class="card lcard" href="#/listing/${l.id}" data-id="${l.id}">
           ${coverImg(l)}
           <div>
-            <div class="row" style="gap:4px">${levelPill(l)} ${typePills(l)}</div>
+            <div class="price">${esc(priceText(l))} · ${esc(sizeText(l))}</div>
             <h3>${esc(l.title)}</h3>
-            <div class="price">${esc(priceText(l))}${l.negotiable ? ` <span class="muted small">· ${esc(t('negotiable'))}</span>` : ''}</div>
-            <div class="meta">${esc(sizeText(l))} · ${esc(t(l.land_type))} · ${esc(place(l))}${l.distance_km != null ? ` · ${l.distance_km} km` : ''}</div>
+            <div class="meta">${esc(place(l))} · ${esc(t(l.land_type))}${l.negotiable ? ` · ${esc(t('negotiable'))}` : ''}${l.distance_km != null ? ` · ${l.distance_km} km` : ''}</div>
+            <div class="row">${levelPill(l)} ${typePills(l)}</div>
           </div>
         </a>`).join('');
       const bounds = [];
@@ -394,7 +431,15 @@
     });
     $('#sort').addEventListener('change', (e) => { browseState.filters.sort = e.target.value; load(); });
     $('#filterBtn').addEventListener('click', () => { const o = filtersEl.classList.toggle('open'); $('#filterBtn').setAttribute('aria-expanded', o); });
-    $('#clearBtn').addEventListener('click', () => { browseState.q = ''; browseState.filters = {}; browseState.near = null; $('#q').value = ''; filtersEl.reset(); $('#sort').value = 'newest'; load(); });
+    const showResults = () => load().then(() => { if (alive) scrollTo(0, 0); });
+    $('#seeAll').addEventListener('click', () => { browseState.all = true; showResults(); });
+    $('#tiles').addEventListener('click', (e) => {
+      const tile = e.target.closest('.tile'); if (!tile) return;
+      browseState.filters.land_type = tile.dataset.type;
+      filtersEl.elements.land_type.value = tile.dataset.type;
+      showResults();
+    });
+    $('#clearBtn').addEventListener('click', () => { browseState.all = false; browseState.q = ''; browseState.filters = {}; browseState.near = null; $('#q').value = ''; filtersEl.reset(); $('#sort').value = 'newest'; load(); });
     $('#nearBtn').addEventListener('click', () => {
       if (browseState.near) { browseState.near = null; load(); return; }
       if (!navigator.geolocation) return toast('Location is not available in this browser.');
@@ -408,7 +453,7 @@
     $('#viewToggle').addEventListener('click', () => {
       const show = $('#browse').classList.toggle('show-map');
       $('#viewToggle').setAttribute('aria-pressed', show);
-      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results']) $(sel).inert = show;
+      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results', '#landing']) $(sel).inert = show;
       $('#viewToggle').innerHTML = show ? `${icon('list', 18)} ${esc(t('list'))}` : `${icon('map', 18)} ${esc(t('map'))}`;
       if (show) { map.invalidateSize(); fit(); }
     });
@@ -1176,12 +1221,13 @@
         <li><strong>On-site check:</strong> if you do one, the photo and your phone's GPS position at that moment. Only you and administrators see them; the public sees only whether the check passed.</li>
         <li><strong>Messages and offers</strong> between you and the other person in a conversation, and notifications about them.</li>
         <li><strong>Assistant:</strong> what you type to the assistant is processed by our server and, when the AI mode is switched on, sent to an AI provider (OpenRouter) to write the reply.</li>
-        <li><strong>Location:</strong> "Near me" uses your device's position in your browser to filter results; we do not store it.</li>
+        <li><strong>Location:</strong> "Near me" uses your device's position in your browser to filter results; we do not store that position.</li>
+        <li><strong>Sign-ins and account actions:</strong> we record what was done and when, with your approximate location (country, sometimes city) and a shortened IP address. A failed sign-in is recorded with the email address that was typed. Only administrators can see this record, and it is kept for 90 days.</li>
       </ul>
       <h2>Cookies and third parties</h2>
       <p>One cookie keeps you logged in. We use no advertising or analytics trackers. Map tiles come from OpenStreetMap and Esri, the map code from unpkg, address search from Nominatim, and verification emails go through Brevo. Those services receive the request details a browser normally sends.</p>
       <h2>Who sees what</h2>
-      <p>We do not sell personal data. Administrators see what they need to review listings and reports.</p>
+      <p>We do not sell personal data. Administrators see what they need to review listings and reports and to manage accounts, including the record of sign-ins and account actions.</p>
       <h2>Your choices</h2>
       <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site.</p>`],
   };
@@ -1190,82 +1236,11 @@
     main.innerHTML = `<div class="page prose"><h1>${esc(title)}</h1>${body}</div>`;
   }
 
-  // ---------- admin ----------
-  let adminTab = 'queue';
-  async function viewAdmin() {
-    try { await renderAdmin(); } catch (e) {
-      main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`;
-      $('#retryBtn').addEventListener('click', viewAdmin);
-    }
-  }
-  async function renderAdmin() {
-    const s = await api('/admin/stats');
-    main.innerHTML = `
-      <div class="page">
-        <h1>${esc(t('admin'))}</h1>
-        <div class="tabs" role="group" aria-label="Admin sections">
-          ${[['queue', `Review queue (${s.pending})`], ['reports', `Reports (${s.open_reports})`], ['users', `Users (${s.users})`]].map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${adminTab === k}">${esc(l)}</button>`).join('')}
-        </div>
-        <div id="adminPane">${loading()}</div>
-      </div>`;
-    $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) { adminTab = b.dataset.tab; viewAdmin(); } });
-    const pane = $('#adminPane');
-    if (adminTab === 'queue') {
-      const { results } = await api('/admin/queue');
-      pane.innerHTML = results.length ? results.map((l) => `
-        <div class="card pad" style="margin-bottom:16px" data-id="${l.id}">
-          <div class="row" style="justify-content:space-between">
-            <div><h2 style="margin:0"><a href="#/listing/${l.id}">${esc(l.title)}</a></h2>
-              <div class="small muted">${esc(l.owner_name)} (${esc(l.owner_email)}) · ${esc(place(l))} · ${esc(priceText(l))} · ${esc(sizeText(l))}</div>
-              <div class="small">Deed no.: <strong>${esc(l.deed_number || 'not given')}</strong> ${l.duplicate_deed ? '<span class="pill rejected">⚠ Duplicate deed number</span>' : ''}</div>
-              <div class="small">On-site check: ${siteCheckSummary(l.site_check)}</div>
-              ${l.deed_conflicts.length ? `<div class="small error">Same deed number used by: ${l.deed_conflicts.map((c) => `<a href="#/listing/${c.id}">#${c.id} ${esc(c.title)}</a> (${esc(c.status)})`).join(', ')}</div>` : ''}
-            </div>
-            <div class="row"><button class="btn primary" data-act="approve">Approve</button><button class="btn danger" data-act="reject">Reject</button></div>
-          </div>
-          <div class="review" style="margin-top:12px">
-            <div><h3>Listing</h3>${l.photos[0] ? `<img src="${esc(l.photos[0].url)}" alt="" style="border-radius:8px;width:100%;aspect-ratio:4/3;object-fit:cover">` : '<p class="muted">No photos</p>'}<p class="small" style="white-space:pre-wrap">${esc(l.description.slice(0, 400))}</p></div>
-            <div><h3>Title deed</h3>${l.deed_url ? `<iframe class="doc-frame" src="${esc(l.deed_url)}" title="Title deed"></iframe><a class="small" href="${esc(l.deed_url)}" target="_blank" rel="noopener">Open in new tab</a>` : '<p class="error">Missing</p>'}</div>
-            <div><h3>Owner ID</h3>${l.id_url ? `<iframe class="doc-frame" src="${esc(l.id_url)}" title="Owner ID"></iframe><a class="small" href="${esc(l.id_url)}" target="_blank" rel="noopener">Open in new tab</a>` : '<p class="error">Missing</p>'}</div>
-          </div>
-        </div>`).join('') : `<div class="card">${empty('The review queue is empty.', 'New submissions will appear here.')}</div>`;
-      pane.addEventListener('click', async (e) => {
-        const b = e.target.closest('[data-act]'); if (!b) return;
-        const id = b.closest('[data-id]').dataset.id;
-        if (b.dataset.act === 'approve') {
-          b.disabled = true;
-          try { await api(`/admin/listings/${id}/approve`, { method: 'POST' }); toast('Listing approved and published.'); viewAdmin(); } catch (err) { toast(err.message); b.disabled = false; }
-        } else {
-          formDialog({ title: 'Reject listing', fields: '<div class="field"><label for="d_r">Reason (sent to the owner)</label><textarea id="d_r" name="reason" required minlength="5" maxlength="500" placeholder="e.g. The name on the title deed does not match the ID."></textarea></div>', submit: 'Reject', onSubmit: async (fd) => { await api(`/admin/listings/${id}/reject`, { method: 'POST', body: { reason: fd.get('reason') } }); toast('Listing rejected.'); viewAdmin(); } });
-        }
-      });
-    } else if (adminTab === 'reports') {
-      const { results } = await api('/admin/reports');
-      pane.innerHTML = results.length ? `<div class="card table-wrap"><table><thead><tr><th>Listing</th><th>Reason</th><th>By</th><th>Status</th><th></th></tr></thead><tbody>${results.map((r) => `
-        <tr data-id="${r.id}"><td><a href="#/listing/${r.listing_id}">${esc(r.listing_title)}</a><div class="small muted">${esc(r.listing_status)}</div></td><td>${esc(r.reason)}</td><td>${esc(r.reporter_name)}<div class="small muted">${esc(when(r.created_at))}</div></td><td>${esc(r.status)}</td>
-        <td>${r.status === 'open' ? '<div class="row"><button class="btn small" data-act="dismiss">Dismiss</button><button class="btn small danger" data-act="takedown">Take down</button></div>' : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="card">${empty('No reports.')}</div>`;
-      pane.addEventListener('click', async (e) => {
-        const b = e.target.closest('[data-act]'); if (!b) return;
-        b.disabled = true;
-        try {
-          await api(`/admin/reports/${b.closest('[data-id]').dataset.id}/resolve`, { method: 'POST', body: { takedown: b.dataset.act === 'takedown' } });
-          toast('Report resolved.'); viewAdmin();
-        } catch (err) { toast(err.message); b.disabled = false; }
-      });
-    } else {
-      const { results } = await api('/admin/users');
-      pane.innerHTML = `<div class="card table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Listings</th><th></th></tr></thead><tbody>${results.map((u) => `
-        <tr data-id="${u.id}"><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${u.listings}</td>
-        <td>${u.role === 'admin' ? '' : `<button class="btn small ${u.suspended ? '' : 'danger'}" data-suspend="${u.suspended ? 0 : 1}">${u.suspended ? 'Reinstate' : 'Suspend'}</button>`}</td></tr>`).join('')}</tbody></table></div>`;
-      pane.addEventListener('click', async (e) => {
-        const b = e.target.closest('[data-suspend]'); if (!b) return;
-        b.disabled = true;
-        try {
-          await api(`/admin/users/${b.closest('[data-id]').dataset.id}/suspend`, { method: 'POST', body: { suspended: b.dataset.suspend === '1' } });
-          toast(b.dataset.suspend === '1' ? 'User suspended. Their live listings were paused.' : 'User reinstated.'); viewAdmin();
-        } catch (err) { toast(err.message); b.disabled = false; }
-      });
-    }
+  // ---------- admin ---------- (public/admin.js)
+  let adminView;
+  function viewAdmin() {
+    adminView = adminView || window.LandLinkAdmin({ $, $$, esc, api, toast, main, state, t, num, loading, empty, formDialog, statusPill, priceText, sizeText, place, siteCheckSummary });
+    return adminView();
   }
 
   // ---------- chatbot ----------

@@ -204,6 +204,7 @@ router.post('/', requireRole('lender'), requireVerifiedEmail, handleListingUploa
     });
   } catch (e) { await discardFiles(files); throw e; }
   if (submit) await submitForReview(await getListing(id));
+  res.locals.detail = `listing #${id}`;
   res.status(201).json({ listing: await serializeFull(await getListing(id), req.user) });
 });
 

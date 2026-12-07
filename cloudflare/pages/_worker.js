@@ -22,7 +22,14 @@ export default {
     // Tell the server who the visitor really is, so rate limits are per person. Needs the PROXY_SECRET
     // secret on both sides: npx wrangler pages secret put PROXY_SECRET --project-name farm-answer
     const ip = request.headers.get('cf-connecting-ip');
-    if (env && env.PROXY_SECRET && ip) { headers.set('x-client-ip', ip); headers.set('x-proxy-secret', env.PROXY_SECRET); }
+    if (env && env.PROXY_SECRET && ip) {
+      headers.set('x-client-ip', ip);
+      headers.set('x-proxy-secret', env.PROXY_SECRET);
+      // Approximate location, for the admin activity log.
+      const { country, city } = request.cf || {};
+      if (country) headers.set('x-client-country', country);
+      if (city) headers.set('x-client-city', encodeURIComponent(city));
+    }
     const hasBody = !['GET', 'HEAD'].includes(request.method);
     // Bodies can only be sent once, so buffer them to allow retries while Render wakes.
     const body = hasBody ? await request.arrayBuffer() : undefined;

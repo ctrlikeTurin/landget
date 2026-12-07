@@ -4,6 +4,8 @@ const { requireRole } = require('../middleware/auth');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
 const { serializeFull, getListing, LEVELS } = require('./listings');
+const storage = require('../lib/storage');
+const { configured } = require('../lib/mail');
 
 const router = express.Router();
 router.use(requireRole('admin'));
@@ -16,6 +18,114 @@ router.get('/stats', async (_req, res) => {
     users: await c('SELECT COUNT(*) AS n FROM users'),
     open_reports: await c("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
   });
+});
+
+const DAY = 86400000;
+const stamp = (ms) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19); // matches created_at
+
+// One row per day for the last 30 days, split into sellers and buyers, with empty days filled in.
+async function daily(table, where = '1 = 1') {
+  const days = Array.from({ length: 30 }, (_, i) => stamp(Date.now() - (29 - i) * DAY).slice(0, 10));
+  const rows = await db.all(
+    `SELECT substr(created_at, 1, 10) AS day, role, COUNT(*) AS n FROM ${table}
+     WHERE ${where} AND created_at >= ? GROUP BY substr(created_at, 1, 10), role`, days[0]);
+  const n = (day, role) => (rows.find((r) => r.day === day && r.role === role) || {}).n || 0;
+  return days.map((day) => ({ day, sellers: n(day, 'lender'), buyers: n(day, 'customer') }));
+}
+
+const breakdown = (column) => db.all(
+  `SELECT ${column} AS label, COUNT(*) AS count FROM listings GROUP BY ${column} ORDER BY COUNT(*) DESC`);
+
+router.get('/overview', async (_req, res) => {
+  const c = async (sql, ...p) => (await db.get(sql, ...p)).n;
+  const users = (where, ...p) => c(`SELECT COUNT(*) AS n FROM users WHERE ${where}`, ...p);
+  const all = (table) => c(`SELECT COUNT(*) AS n FROM ${table}`);
+  // listing_types is a comma list ("lease,sale"), so each kind is counted separately.
+  const byType = [];
+  for (const label of ['lease', 'sale', 'partnership']) {
+    byType.push({ label, count: await c('SELECT COUNT(*) AS n FROM listings WHERE listing_types LIKE ?', `%${label}%`) });
+  }
+  res.json({
+    totals: {
+      users: await all('users'),
+      sellers: await users("role = 'lender'"),
+      buyers: await users("role = 'customer'"),
+      admins: await users("role = 'admin'"),
+      verified_email: await users('email_verified = 1'),
+      suspended: await users('suspended = 1'),
+      active_now: await users('last_seen > ?', Date.now() - 15 * 60 * 1000),
+      new_7d: await users('created_at >= ?', stamp(Date.now() - 7 * DAY)),
+      listings: await all('listings'),
+      live: await c("SELECT COUNT(*) AS n FROM listings WHERE status = 'verified'"),
+      pending: await c("SELECT COUNT(*) AS n FROM listings WHERE status = 'pending'"),
+      open_reports: await c("SELECT COUNT(*) AS n FROM reports WHERE status = 'open'"),
+      views: await c('SELECT COALESCE(SUM(views), 0) AS n FROM listings'),
+      saves: await all('saves'),
+      threads: await all('threads'),
+      offers: await all('offers'),
+      messages: await all('messages'),
+    },
+    signups: await daily('users'),
+    logins: await daily('activity', "action = 'signed in'"),
+    listings_by_status: await breakdown('status'),
+    listings_by_country: await breakdown('country'),
+    listings_by_type: byType,
+    login_locations: await db.all(
+      `SELECT country, city, COUNT(*) AS count FROM activity
+       WHERE action IN ('signed in', 'registered') AND created_at >= ?
+       GROUP BY country, city ORDER BY COUNT(*) DESC LIMIT 20`, stamp(Date.now() - 30 * DAY)),
+    system: { db: db.kind, storage: storage.kind, mail: configured() ? 'configured' : 'off', uptime_seconds: Math.round(process.uptime()) },
+  });
+});
+
+router.get('/listings', async (req, res) => {
+  const status = String(req.query.status || '');
+  const q = `%${String(req.query.q || '').toLowerCase()}%`;
+  res.json({
+    results: await db.all(`
+      SELECT l.id, l.title, l.status, l.country, l.region, l.town, l.price, l.currency, l.views, l.created_at,
+        l.owner_id, u.name AS owner_name, u.email AS owner_email
+      FROM listings l JOIN users u ON u.id = l.owner_id
+      WHERE (? = '' OR l.status = ?) AND LOWER(l.title || ' ' || l.town || ' ' || l.region || ' ' || u.name || ' ' || u.email) LIKE ?
+      ORDER BY l.created_at DESC LIMIT 500`, status, status, q),
+  });
+});
+
+router.get('/activity', async (req, res) => {
+  const action = String(req.query.action || '');
+  const before = Number(req.query.before) || 2147483647;
+  const rows = await db.all(`
+    SELECT a.id, a.action, a.detail, a.user_id, u.name AS user_name, a.role, a.country, a.city, a.ip, a.created_at
+    FROM activity a LEFT JOIN users u ON u.id = a.user_id
+    WHERE (? = '' OR a.action = ?) AND a.id < ? ORDER BY a.id DESC LIMIT 101`, action, action, before);
+  res.json({
+    results: rows.slice(0, 100),
+    more: rows.length > 100,
+    actions: (await db.all('SELECT DISTINCT action FROM activity ORDER BY action')).map((r) => r.action),
+  });
+});
+
+// Permanent removal of an account and everything it owns. Suspending is the reversible choice.
+router.delete('/users/:id', async (req, res) => {
+  const id = Number(req.params.id) || 0;
+  const u = await db.get('SELECT id, email, role FROM users WHERE id = ?', id);
+  if (!u) return res.status(404).json({ error: 'User not found.' });
+  if (u.role === 'admin') return res.status(400).json({ error: 'Administrator accounts cannot be removed here.' });
+  if (String((req.body && req.body.confirm) || '').trim().toLowerCase() !== u.email.toLowerCase()) {
+    return res.status(400).json({ error: "Type the account's email address to confirm." });
+  }
+  const mine = 'listing_id IN (SELECT id FROM listings WHERE owner_id = ?)';
+  const photos = await db.all(`SELECT filename FROM photos WHERE ${mine}`, id);
+  const sitePhotos = await db.all(`SELECT photo FROM site_checks WHERE user_id = ? OR ${mine}`, id, id);
+  const docs = await db.all('SELECT deed_file, id_file FROM listings WHERE owner_id = ?', id);
+  await db.run('DELETE FROM users WHERE id = ?', id); // listings, messages and offers cascade
+  await Promise.all([
+    ...photos.map((p) => storage.remove('public', p.filename)),
+    ...sitePhotos.map((p) => storage.remove('private', p.photo)),
+    ...docs.flatMap((d) => [storage.remove('private', d.deed_file), storage.remove('private', d.id_file)]),
+  ]);
+  res.locals.detail = `user #${id} (${u.role === 'lender' ? 'seller' : 'buyer'}), ${docs.length} listing(s)`;
+  res.json({ ok: true, listings_removed: docs.length });
 });
 
 router.get('/queue', async (req, res) => {
@@ -82,10 +192,12 @@ router.post('/listings/:id/reject', async (req, res) => {
 
 router.get('/users', async (req, res) => {
   const q = `%${String(req.query.q || '').toLowerCase()}%`;
+  const role = String(req.query.role || '');
   const rows = await db.all(`
-    SELECT id, name, email, phone, role, suspended, created_at,
+    SELECT id, name, email, phone, role, suspended, email_verified, created_at, last_seen, last_country, last_city,
       (SELECT COUNT(*) FROM listings WHERE owner_id = users.id) AS listings
-    FROM users WHERE LOWER(name || ' ' || email) LIKE ? ORDER BY created_at DESC LIMIT 200`, q);
+    FROM users WHERE (? = '' OR role = ?) AND LOWER(name || ' ' || email) LIKE ?
+    ORDER BY created_at DESC LIMIT 500`, role, role, q);
   res.json({ results: rows });
 });
 
@@ -100,6 +212,7 @@ router.post('/users/:id/suspend', async (req, res) => {
     // A suspended owner's live listings come down too.
     if (suspended) await q.run("UPDATE listings SET status = 'paused' WHERE owner_id = ? AND status = 'verified'", id);
   });
+  res.locals.suspended = !!suspended;
   res.json({ ok: true, suspended: !!suspended });
 });
 

@@ -30,8 +30,11 @@ async function loadUser(req, _res, next) {
     try { ({ id } = jwt.verify(token, secret())); } catch { /* invalid or expired token: treat as anonymous */ }
     if (id) {
       try {
-        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified FROM users WHERE id = ?', id);
-        if (u && !u.suspended) req.user = u;
+        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified, last_seen FROM users WHERE id = ?', id);
+        if (u && !u.suspended) {
+          req.user = u;
+          await require('../lib/activity').seen(req, u);
+        }
       } catch (e) { return next(e); }
     }
   }

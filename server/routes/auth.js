@@ -49,6 +49,7 @@ router.post('/register', loginLimiter, async (req, res) => {
   const id = await db.insert('INSERT INTO users (name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)', name, email, phone, hash, role);
   const user = await db.get('SELECT * FROM users WHERE id = ?', id);
   issue(res, user);
+  res.locals.actor = user;
   const sent = await sendCode(user);
   res.status(201).json({ user: publicUser(user), verification_sent: sent });
 });
@@ -61,6 +62,7 @@ router.post('/login', loginLimiter, async (req, res) => {
   if (!user || !ok) return res.status(401).json({ error: 'Email or password is incorrect.' });
   if (user.suspended) return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
   issue(res, user);
+  res.locals.actor = user;
   res.json({ user: publicUser(user) });
 });
 

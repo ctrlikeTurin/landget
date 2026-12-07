@@ -24,7 +24,9 @@ Generate a JWT secret with:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-### Demo accounts (after `npm run seed`)
+### Demo accounts (local only, after `npm run seed`)
+
+On a live database the demo accounts get random passwords, and the server locks any that still use the ones below.
 
 | Role     | Email                    | Password       |
 |----------|--------------------------|----------------|
@@ -122,7 +124,7 @@ Tests always use SQLite and local disk, even if `.env` has Supabase values.
 2. Go to **Project Settings → Database → Connection string → Transaction pooler** (port **6543**) and copy the URI. Replace `[YOUR-PASSWORD]` with your password, URL-encoding special characters (`#` → `%23`, `@` → `%40`). This is `DATABASE_URL`. Use the pooler URI, not the "direct" one: Render's free tier only has IPv4, and Supabase's direct host is IPv6-only.
 3. Go to **Project Settings → API**: the **Project URL** is `SUPABASE_URL`, and the **service_role** secret is `SUPABASE_SERVICE_ROLE_KEY`. The service role key bypasses all security, so keep it on the server only.
 4. Nothing else to configure. On first start the app creates the tables, turns on Row Level Security (which blocks Supabase's public REST API from reading them), and creates two buckets: `landlink-public` for photos and `landlink-private` for deeds and IDs.
-5. Seed it once from your machine: put the three values in `.env` and run `npm run seed`. **This wipes all data in that project.**
+5. Seed it once from your machine: put the three values in `.env` and run `npm run seed` with `SEED_CONFIRM=wipe-all-data` and an `ADMIN_PASSWORD` of 12+ characters. **This wipes all data in that project.**
 
 ### 2. Render (web app)
 1. In Render, choose **New → Blueprint** and pick this GitHub repo. It reads `render.yaml`: free web service, `npm ci`, `npm start`, and a health check on `/api/health`.

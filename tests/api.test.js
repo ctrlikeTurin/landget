@@ -313,6 +313,76 @@ describe('negotiation + chat', () => {
   });
 });
 
+describe('admin dashboard', () => {
+  test('is closed to everyone but admins', async () => {
+    for (const url of ['/api/admin/overview', '/api/admin/listings', '/api/admin/users', '/api/admin/activity']) {
+      await request(app).get(url).expect(401);
+      await lender.get(url).expect(403);
+      await customer.get(url).expect(403);
+    }
+    await customer.delete('/api/admin/users/1').send({ confirm: 'admin@t.test' }).expect(403);
+  });
+
+  test('records sign-ins with location and shortened IP, and failed attempts', async () => {
+    await register('customer', 'seen@t.test');
+    process.env.PROXY_SECRET = 'shh';
+    await request(app).post('/api/auth/login')
+      .set({ 'x-proxy-secret': 'shh', 'x-client-ip': '203.0.113.77', 'x-client-country': 'KE', 'x-client-city': 'Nakuru%20Town' })
+      .send({ email: 'seen@t.test', password: 'Passw0rd!' }).expect(200);
+    delete process.env.PROXY_SECRET;
+    await request(app).post('/api/auth/login').set('x-client-city', 'Spoofed').send({ email: 'seen@t.test', password: 'wrong' }).expect(401);
+
+    const { body } = await admin.get('/api/admin/activity').expect(200);
+    const ok = body.results.find((a) => a.action === 'signed in' && a.city);
+    assert.deepEqual([ok.country, ok.city, ok.ip, ok.role], ['KE', 'Nakuru Town', '203.0.113.0', 'customer']);
+    const failed = body.results.find((a) => a.action === 'failed sign-in');
+    assert.equal(failed.detail, 'seen@t.test');
+    assert.equal(failed.city, null);
+
+    const users = (await admin.get('/api/admin/users?role=customer').expect(200)).body.results;
+    assert.ok(users.every((u) => u.role === 'customer' && u.password_hash === undefined));
+    assert.equal(users.find((u) => u.email === 'seen@t.test').last_city, 'Nakuru Town');
+  });
+
+  test('overview counts add up and has 30 days of data', async () => {
+    const { body } = await admin.get('/api/admin/overview').expect(200);
+    const t = body.totals;
+    assert.equal(t.users, t.sellers + t.buyers + t.admins);
+    assert.equal(body.signups.length, 30);
+    assert.ok(body.logins.at(-1).buyers >= 1);
+    assert.equal(body.listings_by_status.reduce((n, r) => n + r.count, 0), t.listings);
+    assert.ok(body.login_locations.some((l) => l.city === 'Nakuru Town'));
+    assert.ok((await admin.get('/api/admin/listings?q=zzzz-none').expect(200)).body.results.length === 0);
+  });
+
+  test('removing a seller needs their email and takes their listings with them', async () => {
+    const seller = await register('lender', 'gone@t.test');
+    const made = await listingForm(seller.post('/api/listings'), { deed_number: 'GONE/1' }).expect(201);
+    const { id } = (await db.get("SELECT id FROM users WHERE email = 'gone@t.test'"));
+    await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'someone@else.test' }).expect(400);
+    const r = await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'gone@t.test' }).expect(200);
+    assert.equal(r.body.listings_removed, 1);
+    assert.equal(await db.get('SELECT 1 FROM listings WHERE id = ?', made.body.listing.id), undefined);
+    await seller.get('/api/listings/mine').expect(401);
+    const self = await db.get("SELECT id FROM users WHERE role = 'admin'");
+    await admin.delete(`/api/admin/users/${self.id}`).send({ confirm: 'admin@t.test' }).expect(400);
+  });
+});
+
+describe('published passwords', () => {
+  test('are locked on a live site; a default admin password is replaced', async () => {
+    const add = (email, pw, role) => db.insert('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)', 'Demo', email, bcrypt.hashSync(pw, 4), role);
+    await add('wanjiru@example.com', 'Lender#123', 'lender');
+    await add('old-admin@t.test', 'Admin#12345', 'admin');
+    await require('../server/lib/secure-accounts')({ ADMIN_PASSWORD: 'a-much-longer-secret' });
+    const login = (email, password) => request(app).post('/api/auth/login').send({ email, password });
+    await login('wanjiru@example.com', 'Lender#123').expect(401);
+    await login('old-admin@t.test', 'Admin#12345').expect(401);
+    await login('old-admin@t.test', 'a-much-longer-secret').expect(200);
+    await login('admin@t.test', 'Admin#1234').expect(200); // other admins are left alone
+  });
+});
+
 describe('on-site GPS check + verification levels', () => {
   const siteCheck = (a, lat, lng, accuracy) => a.post(`/api/listings/${listingId}/site-check`)
     .field('lat', String(lat)).field('lng', String(lng)).field('accuracy', String(accuracy))

@@ -72,12 +72,21 @@ const L = [
   { owner: 'otieno', title: '50 acres of ranch land, Laikipia', land_type: 'grazing', size: 50, size_unit: 'acres', listing_types: 'lease,sale', price: 350000, currency: 'KES', price_unit: 'year', negotiable: 1, duration_min: 2, duration_max: 20, duration_unit: 'years', country: 'Kenya', region: 'Laikipia County', town: 'Nanyuki', lat: 0.0167, lng: 37.0700, permitted: ['livestock', 'beekeeping', 'agroforestry'], prohibited: ['hunting', 'felling trees', 'quarrying', 'sub-leasing'], features: { water_source: 'Borehole + troughs', road_access: '6km from the Nanyuki tarmac', electricity: false, soil_type: 'Black cotton / loam', fenced: true, borehole: true }, desc: 'Fully fenced ranch with views of Mt Kenya. A borehole with solar pump feeds three troughs. Good for cattle, sheep or camels. Wildlife-friendly fencing.', deed: 'LAIKIPIA/NANYUKI/7765', show_deed: 1, palette: [160, 150, 90] },
 ];
 
+// A shared or live database: wiping it needs saying so, and nobody may get a published password.
+const LIVE = db.kind === 'postgres' || process.env.NODE_ENV === 'production';
+const demoPassword = (local) => (LIVE ? crypto.randomBytes(24).toString('base64url') : local);
+
 async function main() {
+  if (LIVE && (process.env.SEED_CONFIRM !== 'wipe-all-data' || String(process.env.ADMIN_PASSWORD || '').length < 12)) {
+    console.error('Refusing to seed: this deletes every user, listing and file in the database in .env.');
+    console.error('To go ahead, set SEED_CONFIRM=wipe-all-data and an ADMIN_PASSWORD of at least 12 characters.');
+    process.exit(1);
+  }
   await Promise.all([db.ready, storage.ready]);
 
   // ---- reset ----
   await Promise.all([storage.clear('public'), storage.clear('private')]);
-  for (const t of ['notifications', 'reports', 'messages', 'offers', 'threads', 'saves', 'photos', 'listings', 'users']) {
+  for (const t of ['notifications', 'reports', 'messages', 'offers', 'threads', 'saves', 'photos', 'listings', 'users', 'activity']) {
     await db.run(`DELETE FROM ${t}`);
   }
 
@@ -89,11 +98,11 @@ async function main() {
   const adminPass = process.env.ADMIN_PASSWORD || 'Admin#12345';
   await addUser('LandLink Admin', adminEmail, adminPass, 'admin', null);
   const ids = {
-    wanjiru: await addUser('Wanjiru Kamau', 'wanjiru@example.com', 'Lender#123', 'lender', '+254712000111'),
-    mugisha: await addUser('Jean Mugisha', 'mugisha@example.com', 'Lender#123', 'lender', '+250788000222'),
-    otieno: await addUser('Otieno Ouma', 'otieno@example.com', 'Lender#123', 'lender', '+254722000333'),
+    wanjiru: await addUser('Wanjiru Kamau', 'wanjiru@example.com', demoPassword('Lender#123'), 'lender', '+254712000111'),
+    mugisha: await addUser('Jean Mugisha', 'mugisha@example.com', demoPassword('Lender#123'), 'lender', '+250788000222'),
+    otieno: await addUser('Otieno Ouma', 'otieno@example.com', demoPassword('Lender#123'), 'lender', '+254722000333'),
   };
-  await addUser('Amina Hassan', 'customer@example.com', 'Customer#123', 'customer', '+254733000444');
+  await addUser('Amina Hassan', 'customer@example.com', demoPassword('Customer#123'), 'customer', '+254733000444');
   const owners = Object.fromEntries((await db.all('SELECT id, phone, email FROM users')).map((u) => [u.id, u]));
 
   for (const [i, l] of L.entries()) {
@@ -129,9 +138,13 @@ async function main() {
   console.log(`
 Seeded ${L.length} verified listings (db: ${db.kind}, storage: ${storage.kind}).`);
   console.log('Accounts:');
-  console.log(`  admin     ${adminEmail} / ${adminPass}`);
-  console.log('  lender    wanjiru@example.com / Lender#123  (also mugisha@, otieno@)');
-  console.log('  customer  customer@example.com / Customer#123');
+  if (LIVE) {
+    console.log(`  admin     ${adminEmail} (the ADMIN_PASSWORD you set). Demo accounts got random passwords.`);
+  } else {
+    console.log(`  admin     ${adminEmail} / ${adminPass}`);
+    console.log('  lender    wanjiru@example.com / Lender#123  (also mugisha@, otieno@)');
+    console.log('  customer  customer@example.com / Customer#123');
+  }
   await db.close();
 }
 

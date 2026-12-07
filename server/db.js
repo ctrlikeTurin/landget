@@ -152,7 +152,21 @@ CREATE TABLE IF NOT EXISTS site_checks (
   accuracy_m ${real} NOT NULL,
   created_at ${ts}
 );
-CREATE INDEX IF NOT EXISTS idx_site_checks_listing ON site_checks(listing_id);`;
+CREATE INDEX IF NOT EXISTS idx_site_checks_listing ON site_checks(listing_id);
+
+-- Admin activity log. No foreign key: entries outlive removed accounts until they expire.
+CREATE TABLE IF NOT EXISTS activity (
+  id ${id},
+  user_id INTEGER,
+  role TEXT,
+  action TEXT NOT NULL,
+  detail TEXT,
+  country TEXT,
+  city TEXT,
+  ip TEXT,                               -- shortened, never the full address
+  created_at ${ts}
+);
+CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);`;
 }
 
 // Columns added after the first release. Each entry is added if missing, on both backends.
@@ -168,6 +182,9 @@ const ADDED_COLUMNS = [
   ['users', 'verify_attempts', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'reset_hash', 'TEXT'],
   ['users', 'reset_expires', 'DOUBLE PRECISION'], // epoch milliseconds
+  ['users', 'last_seen', 'DOUBLE PRECISION'], // epoch milliseconds
+  ['users', 'last_country', 'TEXT'],
+  ['users', 'last_city', 'TEXT'],
 ];
 // Listings verified before levels existed count as level 1 (documents checked).
 const BACKFILL = "UPDATE listings SET verification_level = 1 WHERE status IN ('verified','paused') AND verification_level = 0";
@@ -212,7 +229,7 @@ function pgBackend() {
       await pool.query(schema(true));
       for (const [t, col, type] of ADDED_COLUMNS) await pool.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS ${col} ${type}`);
       await pool.query(BACKFILL);
-      await pool.query(['users', 'listings', 'photos', 'saves', 'threads', 'offers', 'messages', 'notifications', 'reports', 'site_checks']
+      await pool.query(['users', 'listings', 'photos', 'saves', 'threads', 'offers', 'messages', 'notifications', 'reports', 'site_checks', 'activity']
         .map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n'));
     },
     close: () => pool.end(),
