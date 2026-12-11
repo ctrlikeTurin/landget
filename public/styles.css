@@ -1,18 +1,19 @@
 /* FarmAnswer: one palette (field green, clay, paper), one radius scale, flat surfaces. */
+@font-face { font-family: "Bitter"; src: url(/fonts/bitter-600.ttf) format("truetype"); font-weight: 600; font-style: normal; font-display: swap; }
 :root {
-  --brand: #1f4d33;          /* field green: primary actions, links, active state */
-  --brand-strong: #163a26;
-  --brand-soft: #e3ece4;
+  --brand: #1d7a37;          /* field green: primary actions, links, active state */
+  --brand-strong: #155f2a;
+  --brand-soft: #e4f3e8;
   --green: #2f6b45;          /* "verified" status only */
   --accent: #a4502a;         /* clay: focus ring and the listing-type tag */
-  --bg: #f5f3ee;
+  --bg: #f5faf6;
   --surface: #ffffff;
-  --surface-2: #eeebe3;
-  --text: #1c211b;
-  --muted: #5d6459;
-  --border: #ddd8cc;
+  --surface-2: #e9f1ea;
+  --text: #14221a;
+  --muted: #526257;
+  --border: #d3e2d7;
   --danger: #a3261f;
-  --warn-bg: #f7ecd4;
+  --warn-bg: #f6efd9;
   --warn-text: #6e4a0e;
   --shadow: 0 1px 2px rgba(28,33,27,.06), 0 4px 14px rgba(28,33,27,.07);
   --r-sm: 6px;               /* controls */
@@ -21,7 +22,7 @@
   --topbar: 60px;
   --tabbar: 0px;
   --hero-h: 420px;
-  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --serif: "Bitter", Georgia, serif;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -220,7 +221,7 @@ body:not(.is-home) .hero-band { color: var(--text); }
 .popup-card img { width: 100%; height: 100px; object-fit: cover; border-radius: var(--r-sm); margin-bottom: 6px; }
 .leaflet-container { font: inherit; }
 .price-marker { background: #fff; color: #1c211b; font-weight: 600; font-size: 12px; padding: 3px 7px; border-radius: 4px; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.3); border: 1px solid rgba(0,0,0,.15); transform: translate(-50%, -50%); display: inline-block; font-variant-numeric: tabular-nums; }
-.price-marker.active { background: #1f4d33; color: #fff; border-color: #1f4d33; z-index: 1000; }
+.price-marker.active { background: #1d7a37; color: #fff; border-color: #1d7a37; z-index: 1000; }
 .layer-toggle { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-sm); padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); }
 
 /* ---- detail ---- */
@@ -435,9 +436,9 @@ body.is-home .bg::after { background: rgba(14,20,14,.5); }
 .tile:hover img { transform: scale(1.03); }
 .tile span { position: relative; display: grid; width: 100%; padding: 40px 12px 14px; background: linear-gradient(transparent, rgba(10,14,10,.85)); }
 .tile strong { font-family: var(--serif); font-size: 1.25rem; }
-.sell { text-align: center; padding: 48px 20px; border-radius: var(--r); background: #1f4d33; color: #fff; }
+.sell { text-align: center; padding: 48px 20px; border-radius: var(--r); background: #1d7a37; color: #fff; }
 .sell p { margin: 0 auto 20px; max-width: 48ch; }
-.sell .btn { background: #fff; border-color: #fff; color: #163a26; }
+.sell .btn { background: #fff; border-color: #fff; color: #155f2a; }
 
 /* listing cards: bordered, price and size first */
 .results .lcard, .mine.cards .lcard { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
