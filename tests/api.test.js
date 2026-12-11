@@ -432,3 +432,15 @@ describe('on-site GPS check + verification levels', () => {
     assert.equal(card.verification_level, 3);
   });
 });
+
+describe('chat scope', () => {
+  test('turns away questions that are not about land, and greets', async () => {
+    const off = await request(app).post('/api/chat').send({ message: 'Write me a poem about football' }).expect(200);
+    assert.match(off.body.reply, /can't help with that/);
+    assert.equal(off.body.listings.length, 0);
+    const hi = await request(app).post('/api/chat').send({ message: 'hello' }).expect(200);
+    assert.match(hi.body.reply, /find land/);
+    const on = await request(app).post('/api/chat').send({ message: 'What should I check before paying for a plot?' }).expect(200);
+    assert.doesNotMatch(on.body.reply, /can't help with that/);
+  });
+});
