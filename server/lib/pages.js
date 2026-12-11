@@ -34,7 +34,7 @@ const TITLES = {
 
 async function meta(req, p) {
   const base = origin(req);
-  const m = { title: 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda', url: `${base}${p}`, robots: PRIVATE.test(p) ? 'noindex' : null };
+  const m = { title: 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda', url: `${base}${p}`, image: `${base}/og.png`, robots: PRIVATE.test(p) ? 'noindex' : null };
   if (TITLES[p]) m.title = `${TITLES[p]} · FarmAnswer`;
   const lm = p.match(/^\/listing\/(\d+)$/);
   if (lm) {

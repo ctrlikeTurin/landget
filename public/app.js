@@ -51,7 +51,8 @@
     if (!(l.listing_types.includes('lease') && l.listing_types.includes('sale'))) return '';
     return ` (${t(l.price_unit === 'total' ? 'sale' : 'lease').toLowerCase()})`;
   }
-  const sizeText = (l) => `${num(l.size)} ${l.size_unit}`;
+  const sizeText = (l) => `${num(l.size)} ${Number(l.size) === 1 ? String(l.size_unit).replace(/(acre|hectare)s$/i, '$1') : l.size_unit}`;
+  const niceDate = (d) => { const x = new Date(`${d}T00:00:00`); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString(lang === 'sw' ? 'sw-KE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const place = (l) => [l.town, l.region, l.country].filter(Boolean).join(', ');
   const typePills = (l) => l.listing_types.map((x) => `<span class="pill type">${esc(t(x))}</span>`).join(' ');
   const statusPill = (s) => `<span class="pill ${s === 'verified' ? 'verified' : s === 'pending' ? 'pending' : s === 'rejected' ? 'rejected' : ''}">${esc(t(`status_${s}`))}</span>`;
@@ -67,7 +68,7 @@
   const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">Owner on site</span>';
   const coverImg = (l, cls = '') => (l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" decoding="async" width="400" height="300" class="${cls}">` : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
   const loading = () => `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
-  const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><p><strong>${esc(title)}</strong></p>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
+  const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><h1 class="empty-title">${esc(title)}</h1>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
   const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   // Minimal, safe markdown for chat replies: escape first, then bold/italics/bullets.
   const md = (s) => esc(s)
@@ -229,7 +230,7 @@
       if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { go('#/verify'); return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
       main.innerHTML = loading();
-      try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`; $('#retryBtn').addEventListener('click', route); }
+      try { await fn(m); } catch (e) { const gone = e.status === 404; document.title = `${gone ? t('not_found') : e.message} · FarmAnswer`; main.innerHTML = `<div class="page">${empty(gone ? t('not_found') : e.message, gone ? t('not_found_hint') : '')}<p class="center">${gone ? `<a class="btn" href="#/">${esc(t('back_to_listings'))}</a>` : `<button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button>`}</p></div>`; $('#retryBtn')?.addEventListener('click', route); }
       applyI18n(main);
       const h1 = $('h1', main);
       document.title = /^#?\/?$/.test(hash) || !h1 ? 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda' : `${h1.textContent.trim()} · FarmAnswer`;
@@ -500,7 +501,7 @@
               <div class="fact"><div class="k">Size</div><div class="v">${esc(sizeText(l))}</div></div>
               <div class="fact"><div class="k">${esc(t('price'))}</div><div class="v">${esc(priceText(l))}</div></div>
               <div class="fact"><div class="k">Duration</div><div class="v">${esc(dur)}</div></div>
-              <div class="fact"><div class="k">Available from</div><div class="v">${esc(l.available_from || 'Now')}</div></div>
+              <div class="fact"><div class="k">Available from</div><div class="v">${esc(l.available_from ? niceDate(l.available_from) : 'Now')}</div></div>
             </div>
             ${verificationBox(l)}
             <h2>${esc(t('description'))}</h2>
