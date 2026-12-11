@@ -167,8 +167,8 @@
 
   // ---------- maps ----------
   const TILE = {
-    street: () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }),
-    satellite: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
+    street: () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '&copy; OpenStreetMap contributors' }),
+    satellite: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
   };
   function makeMap(el, opts = {}) {
     const map = L.map(el, { zoomControl: true, ...opts });
@@ -184,6 +184,7 @@
           map.removeLayer(layer);
           mode = mode === 'street' ? 'satellite' : 'street';
           layer = TILE[mode]().addTo(map);
+          map.setMaxZoom(layer.options.maxZoom);
           b.textContent = mode === 'street' ? 'Satellite' : 'Map';
         });
         return b;
