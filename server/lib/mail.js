@@ -14,7 +14,7 @@ async function sendMail(to, subject, text) {
   const r = await fetch('https://api.brevo.com/v3/smtp/email', {
     method: 'POST',
     headers: { 'api-key': process.env.BREVO_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ sender: { name: 'LandLink', email: process.env.MAIL_FROM }, to: [{ email: to }], subject, textContent: text }),
+    body: JSON.stringify({ sender: { name: 'FarmAnswer', email: process.env.MAIL_FROM }, to: [{ email: to }], subject, textContent: text }),
     signal: AbortSignal.timeout(10000),
   });
   if (!r.ok) throw new Error(`Brevo ${r.status}: ${(await r.text()).slice(0, 200)}`);

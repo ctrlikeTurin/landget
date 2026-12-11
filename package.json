@@ -1,5 +1,5 @@
 {
-  "name": "landlink",
+  "name": "farmanswer",
   "version": "1.0.0",
   "description": "Marketplace for leasing, selling and partnering on land in East Africa",
   "main": "server/index.js",

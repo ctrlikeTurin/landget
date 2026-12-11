@@ -29,13 +29,13 @@ const origin = (req) => {
 };
 
 const TITLES = {
-  '/about': 'How LandLink works', '/terms': 'Terms of use', '/privacy': 'Privacy',
+  '/about': 'How FarmAnswer works', '/terms': 'Terms of use', '/privacy': 'Privacy',
 };
 
 async function meta(req, p) {
   const base = origin(req);
-  const m = { title: 'LandLink: land to lease, buy or farm in Kenya and Rwanda', url: `${base}${p}`, robots: PRIVATE.test(p) ? 'noindex' : null };
-  if (TITLES[p]) m.title = `${TITLES[p]} · LandLink`;
+  const m = { title: 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda', url: `${base}${p}`, robots: PRIVATE.test(p) ? 'noindex' : null };
+  if (TITLES[p]) m.title = `${TITLES[p]} · FarmAnswer`;
   const lm = p.match(/^\/listing\/(\d+)$/);
   if (lm) {
     const l = await db.get("SELECT * FROM listings WHERE id = ? AND status = 'verified'", Number(lm[1]));
@@ -43,7 +43,7 @@ async function meta(req, p) {
       const photo = await db.get('SELECT filename FROM photos WHERE listing_id = ? ORDER BY position, id LIMIT 1', l.id);
       const types = String(l.listing_types).split(',').join(' / ');
       const where = [l.town, l.region, l.country].filter(Boolean).join(', ');
-      m.title = `${l.title} · LandLink`;
+      m.title = `${l.title} · FarmAnswer`;
       m.description = clip(`${l.size} ${l.size_unit} of ${l.land_type} land in ${where}, offered for ${types}. ${l.description || ''}`, 200);
       if (photo) { const u = storage.publicUrl(photo.filename); m.image = /^https?:/.test(u) ? u : `${base}${u}`; }
     } else m.robots = 'noindex'; // unknown, paused or unverified listing
@@ -54,7 +54,7 @@ async function meta(req, p) {
 function inject(page, m) {
   let out = page;
   out = out.replace(/<title>[^<]*<\/title>/, `<title>${esc(m.title)}</title>`);
-  out = out.replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(m.title.replace(/ · LandLink$/, ''))}">`);
+  out = out.replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${esc(m.title.replace(/ · FarmAnswer$/, ''))}">`);
   if (m.description) {
     out = out.replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${esc(m.description)}">`);
     out = out.replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${esc(m.description)}">`);
@@ -70,7 +70,7 @@ async function servePage(req, res, next) {
     const p = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
     const known = KNOWN.some((re) => re.test(p));
     res.status(known ? 200 : 404).type('html').set('Cache-Control', 'no-cache');
-    res.send(known ? inject(html(), await meta(req, p)) : inject(html(), { title: 'Page not found · LandLink', url: `${origin(req)}${p}`, robots: 'noindex' }));
+    res.send(known ? inject(html(), await meta(req, p)) : inject(html(), { title: 'Page not found · FarmAnswer', url: `${origin(req)}${p}`, robots: 'noindex' }));
   } catch (e) { next(e); }
 }
 

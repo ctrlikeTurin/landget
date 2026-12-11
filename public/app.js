@@ -1,4 +1,4 @@
-/* LandLink SPA: hash router, no build step. All user content goes through esc(). */
+/* FarmAnswer SPA: hash router, no build step. All user content goes through esc(). */
 (() => {
   'use strict';
 
@@ -55,11 +55,11 @@
   const place = (l) => [l.town, l.region, l.country].filter(Boolean).join(', ');
   const typePills = (l) => l.listing_types.map((x) => `<span class="pill type">${esc(t(x))}</span>`).join(' ');
   const statusPill = (s) => `<span class="pill ${s === 'verified' ? 'verified' : s === 'pending' ? 'pending' : s === 'rejected' ? 'rejected' : ''}">${esc(t(`status_${s}`))}</span>`;
-  // Verification levels: 1 documents checked, 2 official title search, 3 LandLink site visit.
+  // Verification levels: 1 documents checked, 2 official title search, 3 FarmAnswer site visit.
   const LEVEL_BADGE = [null,
     ['Docs checked', 'An admin checked the title deed and owner ID'],
     ['Title confirmed', 'Official title search confirmed the owner'],
-    ['Site visited', 'A LandLink agent visited the land']];
+    ['Site visited', 'A FarmAnswer agent visited the land']];
   const levelPill = (l) => {
     const b = LEVEL_BADGE[l.verification_level || 0];
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
@@ -232,13 +232,13 @@
       try { await fn(m); } catch (e) { main.innerHTML = `<div class="page">${empty(e.message)}<p class="center"><button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button></p></div>`; $('#retryBtn').addEventListener('click', route); }
       applyI18n(main);
       const h1 = $('h1', main);
-      document.title = /^#?\/?$/.test(hash) || !h1 ? 'LandLink: land to lease, buy or farm in Kenya and Rwanda' : `${h1.textContent.trim()} · LandLink`;
+      document.title = /^#?\/?$/.test(hash) || !h1 ? 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda' : `${h1.textContent.trim()} · FarmAnswer`;
       if (!/^#?\/?$/.test(hash)) scrollTo(0, 0);
       main.focus({ preventScroll: true });
       return;
     }
     main.innerHTML = `<div class="page">${empty(t('not_found'), t('not_found_hint'))}<p class="center"><a class="btn" href="#/">${esc(t('back_to_listings'))}</a></p></div>`;
-    document.title = `${t('not_found')} · LandLink`;
+    document.title = `${t('not_found')} · FarmAnswer`;
   }
   // Routes are written as '#/listing/5' internally; the address bar shows '/listing/5'.
   function path() { return '#' + (location.pathname.replace(/\/+$/, '') || '/'); }
@@ -635,9 +635,9 @@
     const isAdmin = u && u.role === 'admin';
     const level = l.verification_level || 0;
     const steps = [
-      ['Documents checked', 'Title deed and owner ID reviewed by LandLink'],
+      ['Documents checked', 'Title deed and owner ID reviewed by FarmAnswer'],
       ['Title search confirmed', 'Official search (Ardhisasa / NLA / Irembo) confirms the owner'],
-      ['Site visit confirmed', 'A LandLink agent visited the land'],
+      ['Site visit confirmed', 'A FarmAnswer agent visited the land'],
     ];
     return `
       <section class="card pad verify-box" aria-label="Verification">
@@ -972,7 +972,7 @@
           </fieldset>
 
           <fieldset><legend>Verification documents (private)</legend>
-            <p class="hint">Only you and LandLink admins can see these. Your ID is never shown to customers.</p>
+            <p class="hint">Only you and FarmAnswer admins can see these. Your ID is never shown to customers.</p>
             <div class="field"><label for="i_deed_number">Title deed number (optional)</label><input id="i_deed_number" name="deed_number" maxlength="60" value="${val('deed_number')}" placeholder="e.g. NAKURU/BAHATI/1123 or the Rwanda UPI"><span class="hint">Used to detect duplicate listings of the same land.</span></div>
             <div class="grid2">
               <div class="field"><label for="i_deed">Title deed ${l && l.has_deed ? '(uploaded ✓, replace)' : ''}</label><input id="i_deed" name="deed" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><span class="hint">PDF or image, up to 10MB.</span></div>
@@ -1135,7 +1135,7 @@
         </div>
         <div class="msgs" id="msgs">${d.messages.map((x) => `
           <div class="msg ${x.from_user === me ? 'me' : ''}">${x.offer_id ? '<strong>Offer:</strong> ' : ''}${esc(x.body)}<div class="when">${esc(x.from_user === me ? 'You' : name[x.from_user])} · ${esc(when(x.created_at))}</div></div>`).join('') || '<p class="muted small">No messages yet.</p>'}</div>
-        ${accepted ? `<div class="offer-box"><strong>✓ Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. LandLink does not handle payments.</div>` : ''}
+        ${accepted ? `<div class="offer-box"><strong>✓ Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. FarmAnswer does not handle payments.</div>` : ''}
         ${open ? `<div class="offer-box">
             <div><strong>Open offer:</strong> ${esc(d.listing.currency)} ${num(open.price)}${open.duration ? ` · ${esc(open.duration)}` : ''} <span class="muted small">from ${esc(open.from_user === me ? 'you' : name[open.from_user])}</span></div>
             ${open.from_user !== me ? `<div class="row" style="margin-top:8px">
@@ -1187,22 +1187,22 @@
   // Written to match what the app actually does today. Have a lawyer in Kenya or Rwanda review
   // the Terms and Privacy pages before relying on them.
   const PAGES = {
-    about: ['How LandLink works', `
-      <p>LandLink is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya and Rwanda.</p>
+    about: ['How FarmAnswer works', `
+      <p>FarmAnswer is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya and Rwanda.</p>
       <h2>What "checked" means</h2>
       <p>A listing only appears once an administrator has looked at the title deed and the owner's ID. The badge on each listing says how far the checking went:</p>
       <ol>
         <li><strong>Docs checked.</strong> The deed and ID were reviewed, and no other listing uses the same deed number.</li>
         <li><strong>Title confirmed.</strong> An official title search (Ardhisasa in Kenya, NLA or Irembo in Rwanda) confirmed the owner. The search reference is recorded.</li>
-        <li><strong>Site visited.</strong> Someone from LandLink visited the land.</li>
+        <li><strong>Site visited.</strong> Someone from FarmAnswer visited the land.</li>
       </ol>
       <p>Separately, an owner can photograph the land on site. The phone's GPS position must be within 300 metres of the map pin, and the badge says so. Editing a live listing sends it back for checking.</p>
-      <h2>What LandLink does not do</h2>
+      <h2>What FarmAnswer does not do</h2>
       <p>It does not take payments, hold money, draw up agreements or guarantee a title. Visit the land, run your own title search and have a lawyer read anything before you pay or sign.</p>`],
     terms: ['Terms of use', `
-      <p>By creating an account or using LandLink you agree to these terms.</p>
+      <p>By creating an account or using FarmAnswer you agree to these terms.</p>
       <h2>The service</h2>
-      <p>LandLink lets landowners publish listings and lets visitors contact them. LandLink is not a party to any lease, sale or partnership agreed through the site, takes no payment and gives no legal, financial or surveying advice.</p>
+      <p>FarmAnswer lets landowners publish listings and lets visitors contact them. FarmAnswer is not a party to any lease, sale or partnership agreed through the site, takes no payment and gives no legal, financial or surveying advice.</p>
       <h2>Your account</h2>
       <p>Give accurate details and keep your password private. Sellers must confirm their email address before they can publish. You are responsible for what happens under your account.</p>
       <h2>Listings</h2>
@@ -1212,7 +1212,7 @@
       <h2>Conduct</h2>
       <p>Do not use the site to deceive, harass or pressure others, to scrape it in bulk, or to interfere with how it works.</p>`],
     privacy: ['Privacy', `
-      <p>This page says what LandLink collects and why.</p>
+      <p>This page says what FarmAnswer collects and why.</p>
       <h2>What we collect</h2>
       <ul>
         <li><strong>Account:</strong> name, email address, phone number (optional) and a hashed password.</li>
@@ -1239,7 +1239,7 @@
   // ---------- admin ---------- (public/admin.js)
   let adminView;
   function viewAdmin() {
-    adminView = adminView || window.LandLinkAdmin({ $, $$, esc, api, toast, main, state, t, num, loading, empty, formDialog, statusPill, priceText, sizeText, place, siteCheckSummary });
+    adminView = adminView || window.FarmAnswerAdmin({ $, $$, esc, api, toast, main, state, t, num, loading, empty, formDialog, statusPill, priceText, sizeText, place, siteCheckSummary });
     return adminView();
   }
 

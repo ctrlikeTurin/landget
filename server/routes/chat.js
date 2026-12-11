@@ -85,11 +85,11 @@ async function askModel(history, msg, results, searched, relaxed) {
       : 'Database search returned NO matching listings. Do not suggest or describe any specific listing.')
     : 'No database search was run for this message.';
   const system = [
-    'You are the LandLink assistant, helping people in Kenya and Rwanda find land to lease, buy or farm in partnership.',
+    'You are the FarmAnswer assistant, helping people in Kenya and Rwanda find land to lease, buy or farm in partnership.',
     'Rules: Only mention listings that appear in the DATABASE CONTEXT; never invent listings, prices, owners or locations.',
     'The app shows the matching listings as clickable cards under your reply, so summarise them briefly and refer to them by title.',
     'You may explain lease vs sale vs partnership, due diligence before signing, and how to verify a title deed (Kenya: Ardhisasa / county land registry official search; Rwanda: NLA / Irembo title search with the UPI).',
-    'LandLink does not process payments. Be concise (under 150 words), friendly and practical. Use plain text with short bullet points if helpful.',
+    'FarmAnswer does not process payments. Be concise (under 150 words), friendly and practical. Use plain text with short bullet points if helpful.',
     `End every reply by reminding the user: "${DISCLAIMER}"`,
     `DATABASE CONTEXT:\n${context}`,
   ].join('\n');
@@ -100,7 +100,7 @@ async function askModel(history, msg, results, searched, relaxed) {
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       'Content-Type': 'application/json',
       'HTTP-Referer': (process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim(),
-      'X-Title': 'LandLink',
+      'X-Title': 'FarmAnswer',
     },
     body: JSON.stringify({
       // A comma list becomes OpenRouter's fallback chain: if the first model is busy or retired, it tries the next.

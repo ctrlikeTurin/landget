@@ -6,25 +6,25 @@
   <meta name="theme-color" content="#1f4d33">
   <meta name="description" content="Land to lease, buy or farm in partnership in Kenya and Rwanda. Listings are checked by hand: title deed and owner ID first, then an official title search, then a site visit.">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="LandLink">
-  <meta property="og:title" content="LandLink: land to lease, buy or farm in Kenya and Rwanda">
+  <meta property="og:site_name" content="FarmAnswer">
+  <meta property="og:title" content="FarmAnswer: land to lease, buy or farm in Kenya and Rwanda">
   <meta property="og:description" content="Browse checked land listings on a map, message owners and make offers. No payments are taken on the site.">
   <meta name="theme-color" content="#121511" media="(prefers-color-scheme: dark)">
   <script src="/theme.js"></script>
-  <title>LandLink: land to lease, buy or farm in Kenya and Rwanda</title>
+  <title>FarmAnswer: land to lease, buy or farm in Kenya and Rwanda</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4d33'/%3E%3Cpath d='M5 22l7-8 5 5 4-4 6 7z' fill='%23e9dcb8'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous">
-  <link rel="stylesheet" href="/styles.css?v=13">
+  <link rel="stylesheet" href="/styles.css?v=14">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <div class="bg" aria-hidden="true"><video id="bgVideo" muted playsinline preload="auto"></video></div>
   <header class="topbar">
-    <a href="#/" class="brand" aria-label="LandLink home">
+    <a href="#/" class="brand" aria-label="FarmAnswer home">
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="6" fill="var(--brand)"/><path d="M5 22l7-8 5 5 4-4 6 7z" fill="#e9dcb8"/></svg>
-      <span data-i18n="brand">LandLink</span>
+      <span data-i18n="brand">FarmAnswer</span>
     </a>
     <nav id="nav" class="nav" aria-label="Main"></nav>
     <div class="top-actions">
@@ -39,13 +39,13 @@
     </div>
   </header>
 
-  <main id="main" tabindex="-1"><p class="boot">Loading listings…</p><noscript><p class="boot">LandLink needs JavaScript to show the map and listings. Please turn it on and reload.</p></noscript></main>
+  <main id="main" tabindex="-1"><p class="boot">Loading listings…</p><noscript><p class="boot">FarmAnswer needs JavaScript to show the map and listings. Please turn it on and reload.</p></noscript></main>
 
   <footer class="site-footer">
     <div class="foot-inner">
-      <span>LandLink connects landowners and people looking for land in Kenya and Rwanda. It does not take payments or guarantee titles.</span>
+      <span>FarmAnswer connects landowners and people looking for land in Kenya and Rwanda. It does not take payments or guarantee titles.</span>
       <label class="lang"><span class="sr-only">Language</span><select id="langSel"><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
-      <nav aria-label="About LandLink"><a href="#/about">How it works</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a></nav>
+      <nav aria-label="About FarmAnswer"><a href="#/about">How it works</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a></nav>
     </div>
   </footer>
 
@@ -53,12 +53,12 @@
   <dialog id="dialog" class="dialog"></dialog>
 
   <!-- Chatbot -->
-  <button id="chatFab" class="chat-fab" type="button" aria-label="Open the LandLink assistant" aria-expanded="false" aria-controls="chatPanel">
+  <button id="chatFab" class="chat-fab" type="button" aria-label="Open the FarmAnswer assistant" aria-expanded="false" aria-controls="chatPanel">
     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>
   </button>
-  <section id="chatPanel" class="chat-panel hidden" aria-label="LandLink assistant">
+  <section id="chatPanel" class="chat-panel hidden" aria-label="FarmAnswer assistant">
     <header class="chat-head">
-      <strong data-i18n="chat_title">LandLink assistant</strong>
+      <strong data-i18n="chat_title">FarmAnswer assistant</strong>
       <span id="chatSource" class="muted small"></span>
       <button id="chatClose" class="icon-btn" type="button" aria-label="Close assistant"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
@@ -72,8 +72,8 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
-  <script src="/i18n.js?v=9"></script>
-  <script src="/admin.js?v=1"></script>
-  <script src="/app.js?v=11"></script>
+  <script src="/i18n.js?v=10"></script>
+  <script src="/admin.js?v=2"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>

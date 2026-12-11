@@ -96,7 +96,7 @@ async function main() {
 
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@landlink.local';
   const adminPass = process.env.ADMIN_PASSWORD || 'Admin#12345';
-  await addUser('LandLink Admin', adminEmail, adminPass, 'admin', null);
+  await addUser('FarmAnswer Admin', adminEmail, adminPass, 'admin', null);
   const ids = {
     wanjiru: await addUser('Wanjiru Kamau', 'wanjiru@example.com', demoPassword('Lender#123'), 'lender', '+254712000111'),
     mugisha: await addUser('Jean Mugisha', 'mugisha@example.com', demoPassword('Lender#123'), 'lender', '+250788000222'),

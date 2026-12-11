@@ -1,4 +1,4 @@
-# LandLink
+# FarmAnswer
 
 A marketplace where landowners list land for **lease, sale or partnership** and customers search, view and negotiate for it. It is built for Kenya and Rwanda and works mobile-first, so it can be wrapped as a mobile app later (Capacitor, or a PWA wrapper).
 
@@ -142,4 +142,4 @@ For a custom domain, add the domain to Cloudflare, create a `CNAME` to `<app>.on
 
 ## Disclaimer
 
-LandLink connects people; it does not process payments or guarantee titles. Users should always visit the land, do an official search, and use a lawyer.
+FarmAnswer connects people; it does not process payments or guarantee titles. Users should always visit the land, do an official search, and use a lawyer.

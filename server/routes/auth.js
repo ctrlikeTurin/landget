@@ -109,7 +109,7 @@ router.post('/forgot-password', codeLimiter, async (req, res) => {
     await db.run('UPDATE users SET reset_hash = ?, reset_expires = ? WHERE id = ?', sha(token), Date.now() + RESET_TTL_MS, user.id);
     const base = String(process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
     try {
-      await sendMail(user.email, 'Reset your LandLink password',
+      await sendMail(user.email, 'Reset your FarmAnswer password',
         `Use this link to choose a new password. It works once and expires in one hour:
 
 ${base}/reset/${token}

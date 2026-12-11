@@ -1,5 +1,5 @@
 /* Admin dashboard. Loaded before app.js, which passes in its helpers. All user content goes through esc(). */
-window.LandLinkAdmin = (ctx) => {
+window.FarmAnswerAdmin = (ctx) => {
   'use strict';
   const { $, $$, esc, api, toast, main, state, t, num, loading, empty, formDialog, statusPill, priceText, sizeText, place, siteCheckSummary } = ctx;
 

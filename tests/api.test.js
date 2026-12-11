@@ -255,7 +255,7 @@ describe('search', () => {
 describe('real URLs for search engines and link previews', () => {
   test('a listing page carries its own title, description and canonical link', async () => {
     const r = await request(app).get(`/listing/${listingId}`).expect(200);
-    assert.match(r.text, /<title>Test farm near Eldoret · LandLink<\/title>/);
+    assert.match(r.text, /<title>Test farm near Eldoret · FarmAnswer<\/title>/);
     assert.match(r.text, /<meta name="description" content="4 acres of agricultural land in Eldoret/);
     assert.match(r.text, new RegExp(`<link rel="canonical" href="[^"]*/listing/${listingId}">`));
     assert.doesNotMatch(r.text, /noindex/);

@@ -15,8 +15,8 @@ async function sendCode(user) {
   await db.run('UPDATE users SET verify_code_hash = ?, verify_expires = ?, verify_sent = ?, verify_attempts = 0 WHERE id = ?',
     hash(user.id, code), Date.now() + TTL_MS, Date.now(), user.id);
   try {
-    await sendMail(user.email, 'Your LandLink verification code',
-      `Your LandLink verification code is ${code}.\nIt expires in 15 minutes. If you didn't sign up, ignore this email.`);
+    await sendMail(user.email, 'Your FarmAnswer verification code',
+      `Your FarmAnswer verification code is ${code}.\nIt expires in 15 minutes. If you didn't sign up, ignore this email.`);
     return true;
   } catch (e) {
     console.warn('[mail] verification email failed:', e.message);
