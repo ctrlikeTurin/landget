@@ -29,7 +29,7 @@ services:
       - key: OPENROUTER_API_KEY    # optional; leave empty for the rule-based assistant
         sync: false
       - key: OPENROUTER_MODEL
-        value: google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free
+        value: nvidia/nemotron-3.5-lightning:free,google/gemma-4-26b-a4b-it:free
       - key: BREVO_API_KEY         # email verification codes
         sync: false
       - key: MAIL_FROM             # sender address verified in Brevo

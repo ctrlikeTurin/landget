@@ -12,7 +12,7 @@ const router = express.Router();
 // Surfaced on /api/health so a misconfigured key or retired model is visible without server logs.
 const status = { lastError: null };
 
-const MODELS = (process.env.OPENROUTER_MODEL || 'google/gemma-4-31b-it:free,nvidia/nemotron-3.5-lightning:free').split(',').map((s) => s.trim()).filter(Boolean);
+const MODELS = (process.env.OPENROUTER_MODEL || 'nvidia/nemotron-3.5-lightning:free,google/gemma-4-26b-a4b-it:free').split(',').map((s) => s.trim()).filter(Boolean);
 
 const DISCLAIMER = 'Always visit the land in person, confirm the title at the land registry, and have a lawyer review any agreement before you pay or sign.';
 
@@ -42,10 +42,15 @@ const KNOWLEDGE = [
 
 const SEARCH_HINT = /\b(find|looking|look for|need|want|show|search|available|any|land|plot|acre|acres|hectare|farm|shamba|lease|rent|buy|sale|partnership|near|in)\b/;
 
+// A general question ("is a borehole worth it for farming?") is for the assistant, not a listing search.
+const QUESTION = /^\s*(is|are|am|can|could|how|what|why|which|when|who|do|does|did|should|would|will|may)\b/i;
+const ASKS_FOR_LISTINGS = /\b(find|show|search|looking|need|want|available|listings?|do you have|is there|are there)\b/i;
+
 function wantsSearch(msg, parsed) {
   // "lease" alone in "what's the difference between lease and sale?" is not a search.
   const strong = ['land_type', 'size_min', 'size_max', 'price_max', 'price_min', 'country'].some((k) => parsed[k] != null);
   if (strong) return true;
+  if (QUESTION.test(msg) && !ASKS_FOR_LISTINGS.test(msg)) return false;
   if (KNOWLEDGE.some((k) => k.match.test(msg))) return false;
   return parsed.listing_type != null || (SEARCH_HINT.test(msg) && !!parsed.text);
 }
@@ -123,10 +128,10 @@ async function askModel(history, msg, results, searched, relaxed) {
       models: MODELS,
       messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: msg }],
       temperature: 0.3,
-      // Current free models reason before answering; keep that short and out of the reply,
-      // or the token budget is spent thinking and the answer comes back empty.
-      max_tokens: 700,
-      reasoning: { effort: 'low', exclude: true },
+      max_tokens: 400,
+      // Thinking before answering is what made replies slow; these models can skip it.
+      reasoning: { enabled: false },
+      provider: { sort: 'latency' },
     }),
     signal: AbortSignal.timeout(12000),
   });
@@ -142,7 +147,7 @@ router.post('/', async (req, res) => {
   // History lives in the browser session; accept only well-formed recent turns.
   const history = (Array.isArray(req.body.history) ? req.body.history : [])
     .filter((m) => m && ['user', 'assistant'].includes(m.role) && typeof m.content === 'string')
-    .slice(-10)
+    .slice(-6)
     .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
 
   const parsed = parseQuery(msg);
@@ -154,7 +159,7 @@ router.post('/', async (req, res) => {
 
   let reply; let source = 'rules';
   // A canned answer or a search with real matches needs no model, so it is answered instantly from the rules.
-  const instant = KNOWLEDGE.some((k) => k.match.test(msg.toLowerCase())) || (searched && !found.relaxed);
+  const instant = KNOWLEDGE.some((k) => k.match.test(msg.toLowerCase())) || (searched && !found.relaxed && results.length > 0);
   if (process.env.OPENROUTER_API_KEY && !instant) {
     try {
       reply = await askModel(history, msg, results, searched, found.relaxed);
