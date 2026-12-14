@@ -459,3 +459,8 @@ body.is-home .bg::after { background: rgba(14,20,14,.5); }
 @media (min-width: 900px) { .landing .results { grid-template-columns: repeat(3, 1fr); } }
 .tiles { display: flex; flex-wrap: wrap; }
 .tile { flex: 1 1 200px; aspect-ratio: auto; height: 200px; }
+
+/* Phones: shorter card photos, so more than one listing fits on a screen. */
+@media (max-width: 700px) { .lcard > img, .lcard > .noimg { height: auto; aspect-ratio: 16 / 9; } } /* height: auto, or the img height attribute wins */
+/* The floating Map button stays out of the way until the visitor scrolls past the hero. */
+body.is-home:not(.scrolled) .map-toggle { display: none; }

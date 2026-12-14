@@ -185,6 +185,7 @@ const ADDED_COLUMNS = [
   ['users', 'last_seen', 'DOUBLE PRECISION'], // epoch milliseconds
   ['users', 'last_country', 'TEXT'],
   ['users', 'last_city', 'TEXT'],
+  ['users', 'token_version', 'INTEGER NOT NULL DEFAULT 0'], // raised to sign out old sessions
 ];
 // Listings verified before levels existed count as level 1 (documents checked).
 const BACKFILL = "UPDATE listings SET verification_level = 1 WHERE status IN ('verified','paused') AND verification_level = 0";

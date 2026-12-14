@@ -127,7 +127,7 @@ router.post('/reset-password', codeLimiter, async (req, res) => {
   const bad = { error: 'This reset link is invalid or has expired. Ask for a new one.' };
   if (!/^[a-f0-9]{64}$/.test(token)) return res.status(400).json(bad);
   // One statement: the link works once, and only before it expires.
-  const done = await db.run('UPDATE users SET password_hash = ?, reset_hash = NULL, reset_expires = NULL WHERE reset_hash = ? AND reset_expires > ?',
+  const done = await db.run('UPDATE users SET password_hash = ?, token_version = token_version + 1, reset_hash = NULL, reset_expires = NULL WHERE reset_hash = ? AND reset_expires > ?',
     bcrypt.hashSync(password, 10), sha(token), Date.now());
   if (!done.changes) return res.status(400).json(bad);
   res.json({ ok: true });

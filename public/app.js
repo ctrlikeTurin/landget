@@ -117,10 +117,9 @@
   }
 
   // ---------- background video ----------
-  const CLIPS = ['sunrise', 'meadow', 'sunset'];
+  // One looping clip per visit: cycling through all three cost desktop visitors over 20 MB.
   const video = $('#bgVideo');
-  let clip = 0;
-  const clipUrl = () => '/media/' + CLIPS[clip] + (innerWidth <= 760 ? '-360' : '') + '.mp4'; // smaller files on phones
+  const clipUrl = () => `/media/sunset${innerWidth <= 760 ? '-360' : ''}.mp4`; // smaller file on phones
   let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData);
   function syncVideo() {
     if (videoOn && document.body.classList.contains('is-home')) {
@@ -129,7 +128,7 @@
     } else video.pause();
   }
   video.muted = true;
-  video.addEventListener('ended', () => { clip = (clip + 1) % CLIPS.length; video.src = clipUrl(); syncVideo(); });
+  video.loop = true;
 
   // ---------- nav ----------
   function renderNav() {
@@ -676,7 +675,7 @@
         <p class="notice small" id="gpsLive">Waiting for GPS… go outside for a better signal.</p>
         <div class="field"><label for="sc_photo">Photo of the land</label>
           <input id="sc_photo" name="photo" type="file" accept="image/*" capture="environment" required></div>`,
-      submit: 'Submit check',
+      submit: 'Send for review',
       onSubmit: async (fd) => {
         if (!best) throw new Error('No GPS position yet. Wait for the GPS line above to show your accuracy.');
         if (!fd.get('photo') || !fd.get('photo').size) throw new Error('Take a photo of the land first.');

@@ -14,7 +14,7 @@ const DEMO = {
 const DEFAULT_ADMIN = ['Admin#12345', 'Admin'];
 
 async function secureAccounts(env = process.env) {
-  const set = (id, password) => db.run('UPDATE users SET password_hash = ? WHERE id = ?', bcrypt.hashSync(password, 10), id);
+  const set = (id, password) => db.run('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', bcrypt.hashSync(password, 10), id);
 
   for (const [email, password] of Object.entries(DEMO)) {
     const u = await db.get('SELECT id, password_hash FROM users WHERE email = ?', email);

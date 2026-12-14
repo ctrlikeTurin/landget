@@ -13,7 +13,7 @@ const secret = () => {
 };
 
 function issue(res, user) {
-  const token = jwt.sign({ id: user.id, role: user.role }, secret(), { expiresIn: '7d' });
+  const token = jwt.sign({ id: user.id, role: user.role, v: user.token_version || 0 }, secret(), { expiresIn: '7d' });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -26,12 +26,12 @@ function issue(res, user) {
 async function loadUser(req, _res, next) {
   const token = req.cookies && req.cookies[COOKIE];
   if (token) {
-    let id;
-    try { ({ id } = jwt.verify(token, secret())); } catch { /* invalid or expired token: treat as anonymous */ }
+    let id; let version = 0;
+    try { ({ id, v: version = 0 } = jwt.verify(token, secret())); } catch { /* invalid or expired token: treat as anonymous */ }
     if (id) {
       try {
-        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified, last_seen FROM users WHERE id = ?', id);
-        if (u && !u.suspended) {
+        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified, last_seen, token_version FROM users WHERE id = ?', id);
+        if (u && !u.suspended && u.token_version === version) {
           req.user = u;
           await require('../lib/activity').seen(req, u);
         }

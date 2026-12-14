@@ -141,16 +141,19 @@ describe('password reset', () => {
   };
   test('a reset link sets a new password once, and an unknown address leaks nothing', async () => {
     const a = request.agent(app);
+    const old = request.agent(app); // a session opened before the reset
+    await old.post('/api/auth/register').send({ name: 'Reset Person', email: 'reset@t.test', phone: '+254700000111', password: 'Passw0rd!', role: 'customer' }).expect(201);
     await a.post('/api/auth/forgot-password').send({ email: 'nobody-here@t.test' }).expect(200);
     assert.equal(linkFor('nobody-here@t.test'), undefined);
-    await a.post('/api/auth/forgot-password').send({ email: 'customer@t.test' }).expect(200);
-    const token = linkFor('customer@t.test');
+    await a.post('/api/auth/forgot-password').send({ email: 'reset@t.test' }).expect(200);
+    const token = linkFor('reset@t.test');
     assert.ok(token);
     await a.post('/api/auth/reset-password').send({ token, password: 'short' }).expect(400);
     await a.post('/api/auth/reset-password').send({ token, password: 'NewPassw0rd!' }).expect(200);
     await a.post('/api/auth/reset-password').send({ token, password: 'Another1Pass' }).expect(400); // used
-    await a.post('/api/auth/login').send({ email: 'customer@t.test', password: 'Passw0rd!' }).expect(401);
-    await a.post('/api/auth/login').send({ email: 'customer@t.test', password: 'NewPassw0rd!' }).expect(200);
+    assert.equal((await old.get('/api/auth/me')).body.user, null); // signed out everywhere
+    await a.post('/api/auth/login').send({ email: 'reset@t.test', password: 'Passw0rd!' }).expect(401);
+    await a.post('/api/auth/login').send({ email: 'reset@t.test', password: 'NewPassw0rd!' }).expect(200);
   });
   test('an expired or made-up token is refused', async () => {
     await request(app).post('/api/auth/reset-password').send({ token: 'a'.repeat(64), password: 'NewPassw0rd!' }).expect(400);
