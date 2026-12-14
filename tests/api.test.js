@@ -447,3 +447,13 @@ describe('chat scope', () => {
     assert.doesNotMatch(on.body.reply, /can't help with that/);
   });
 });
+
+describe('example listings', () => {
+  test('are labelled and never claim a check', () => {
+    const { serialize } = require('../server/routes/listings');
+    const row = { listing_types: 'lease', status: 'verified', verification_level: 3, is_example: 1 };
+    assert.equal(serialize(row).example, true);
+    assert.equal(serialize(row).verification_level, 0);
+    assert.equal(serialize({ ...row, is_example: 0 }).verification_level, 3);
+  });
+});

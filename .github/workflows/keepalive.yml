@@ -1,0 +1,13 @@
+# Render's free plan sleeps after 15 idle minutes; this request every 10 minutes keeps the site awake.
+name: keep-awake
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --silent --show-error --fail --max-time 120 https://landlink-tzt7.onrender.com/api/health

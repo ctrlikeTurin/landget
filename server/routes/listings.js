@@ -37,7 +37,9 @@ function serialize(l, _viewer) {
     price: l.price, currency: l.currency, price_unit: l.price_unit, negotiable: !!l.negotiable,
     country: l.country, region: l.region, town: l.town, lat: l.lat, lng: l.lng,
     status: l.status, verified: l.status === 'verified',
-    verification_level: l.status === 'verified' ? (l.verification_level || 0) : 0,
+    // Example listings never claim any check.
+    verification_level: l.status === 'verified' && !l.is_example ? (l.verification_level || 0) : 0,
+    example: !!l.is_example,
     cover: l.cover ? storage.publicUrl(l.cover) : null,
     created_at: l.created_at,
   };
@@ -65,7 +67,7 @@ async function serializeFull(l, viewer) {
     owner: { name: owner && owner.name },
     show_deed: !!l.show_deed,
     is_owner: isOwner,
-    verification_label: LEVELS[l.status === 'verified' ? (l.verification_level || 0) : 0],
+    verification_label: LEVELS[l.status === 'verified' && !l.is_example ? (l.verification_level || 0) : 0],
     // Public: only whether the owner proved they were on the land, and when.
     site_check: site && site.passed ? { passed: true, at: site.at } : null,
     // Contacts are shown only to logged-in users.

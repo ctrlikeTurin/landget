@@ -82,7 +82,7 @@ async function runSearch(parsed) {
   return r;
 }
 
-const describe = (l) => `#${l.id} "${l.title}": ${l.land_type}, ${l.size} ${l.size_unit}, ${l.listing_types.replace(/,/g, '/')}, ${l.currency} ${l.price.toLocaleString('en-US')} per ${l.price_unit}${l.negotiable ? ' (negotiable)' : ''}, in ${[l.town, l.region, l.country].filter(Boolean).join(', ')}`;
+const describe = (l) => `${l.is_example ? '[EXAMPLE listing, not real land: say so] ' : ''}#${l.id} "${l.title}": ${l.land_type}, ${l.size} ${l.size_unit}, ${l.listing_types.replace(/,/g, '/')}, ${l.currency} ${l.price.toLocaleString('en-US')} per ${l.price_unit}${l.negotiable ? ' (negotiable)' : ''}, in ${[l.town, l.region, l.country].filter(Boolean).join(', ')}`;
 
 function ruleBased(msg, results, searched, relaxed) {
   const parts = [];

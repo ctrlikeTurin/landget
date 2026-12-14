@@ -62,6 +62,7 @@
     ['Title confirmed', 'Official title search confirmed the owner'],
     ['Site visited', 'A FarmAnswer agent visited the land']];
   const levelPill = (l) => {
+    if (l.example) return '<span class="pill" title="A sample to show how listings look. This land is not on offer.">Example</span>';
     const b = LEVEL_BADGE[l.verification_level || 0];
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
   };
@@ -120,7 +121,7 @@
   // One looping clip per visit: cycling through all three cost desktop visitors over 20 MB.
   const video = $('#bgVideo');
   const clipUrl = () => `/media/sunset${innerWidth <= 760 ? '-360' : ''}.mp4`; // smaller file on phones
-  let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData);
+  let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || ''));
   function syncVideo() {
     if (videoOn && document.body.classList.contains('is-home')) {
       if (!video.src) video.src = clipUrl();
@@ -632,6 +633,7 @@
   };
 
   function verificationBox(l) {
+    if (l.example) return '<p class="notice"><strong>Example listing.</strong> It shows how a listing looks. This land is not on offer and nothing about it has been checked.</p>';
     const u = state.user;
     const isAdmin = u && u.role === 'admin';
     const level = l.verification_level || 0;

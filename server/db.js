@@ -169,8 +169,11 @@ CREATE TABLE IF NOT EXISTS activity (
 CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);`;
 }
 
+// Demo listings (owned by the seed's example.com accounts) are labelled, so nobody takes them for real land.
+const MARK_EXAMPLES = "UPDATE listings SET is_example = 1 WHERE is_example = 0 AND owner_id IN (SELECT id FROM users WHERE email LIKE '%@example.com')";
 // Columns added after the first release. Each entry is added if missing, on both backends.
 const ADDED_COLUMNS = [
+  ['listings', 'is_example', 'INTEGER NOT NULL DEFAULT 0'],
   // 0 = not verified, 1 = documents checked, 2 = title search confirmed, 3 = site visit confirmed
   ['listings', 'verification_level', 'INTEGER NOT NULL DEFAULT 0'],
   ['listings', 'title_search_ref', 'TEXT'],
@@ -230,6 +233,7 @@ function pgBackend() {
       await pool.query(schema(true));
       for (const [t, col, type] of ADDED_COLUMNS) await pool.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS ${col} ${type}`);
       await pool.query(BACKFILL);
+      await pool.query(MARK_EXAMPLES);
       await pool.query(['users', 'listings', 'photos', 'saves', 'threads', 'offers', 'messages', 'notifications', 'reports', 'site_checks', 'activity']
         .map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n'));
     },
@@ -272,6 +276,7 @@ function sqliteBackend() {
         if (!sdb.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === col)) sdb.exec(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`);
       }
       sdb.exec(BACKFILL);
+      sdb.exec(MARK_EXAMPLES);
     },
     close: async () => sdb.close(),
   };
