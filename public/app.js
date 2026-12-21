@@ -682,6 +682,7 @@
               <div class="field"><label for="lv_level">Level</label><select id="lv_level" name="level">
                 ${[1, 2, 3].map((n) => `<option value="${n}" ${n === Math.max(level, 1) ? 'selected' : ''}>${n}: ${esc(steps[n - 1][0])}</option>`).join('')}</select></div>
               <div class="field"><label for="lv_ref">Title search reference</label><input id="lv_ref" name="title_search_ref" maxlength="200" value="${esc(l.title_search_ref || '')}" placeholder="needed for level 2+"></div>
+              <div class="field"><label for="lv_why">Reason</label><input id="lv_why" name="reason" minlength="5" maxlength="300" required placeholder="kept in the activity log"></div>
               <div class="field"><label for="lv_note">Site visit note</label><input id="lv_note" name="site_visit_note" maxlength="1000" value="${esc(l.site_visit_note || '')}" placeholder="who, when, what was checked (level 3)"></div>
             </div>
             <p class="error" role="alert" id="levelErr"></p>
@@ -1452,6 +1453,11 @@
     try {
       const [me, meta] = await Promise.all([api('/auth/me'), api('/listings/meta')]);
       state.user = me.user; state.meta = meta;
+      if (meta.banner) {
+        const bar = document.createElement('div');
+        bar.className = 'site-banner'; bar.setAttribute('role', 'status'); bar.textContent = meta.banner;
+        document.body.insertBefore(bar, document.body.firstChild);
+      }
     } catch {
       main.innerHTML = `<div class="page">${empty('Can\'t reach the server. Check your connection and refresh.')}</div>`;
       return;

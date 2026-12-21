@@ -601,3 +601,8 @@ body.is-home:not(.scrolled) .map-toggle { display: none; }
   .rrow .lactions { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
 }
 .chip .muted { margin-left: 6px; font-size: .82rem; }
+
+/* ---- site notice and admin controls ---- */
+.site-banner { padding: 9px 16px; text-align: center; font-size: .92rem; font-weight: 500; background: var(--brand-soft); color: var(--text); border-bottom: 1px solid var(--border); }
+.admin p .linklike { display: inline; padding: 0; background: none; color: var(--brand); text-decoration: underline; }
+.admin select[data-rule-action] { min-width: 96px; }

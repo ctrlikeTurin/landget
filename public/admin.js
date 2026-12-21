@@ -3,7 +3,10 @@ window.FarmAnswerAdmin = (ctx) => {
   'use strict';
   const { $, $$, esc, api, toast, main, state, t, num, loading, empty, formDialog, statusPill, priceText, sizeText, place, siteCheckSummary } = ctx;
 
-  const TABS = [['overview', 'Overview'], ['listings', 'Listings'], ['users', 'Users'], ['queue', 'Review queue'], ['reports', 'Reports'], ['activity', 'Activity']];
+  // Moderators see the review tabs; platform controls and the team are for super admins.
+  const isSuper = () => state.user.staff_role !== 'moderator';
+  const tabList = () => [['overview', 'Overview'], ['listings', 'Listings'], ['users', 'Users'], ['queue', 'Review queue'], ['reports', 'Reports'], ['flags', 'Flagged chats'], ['activity', 'Activity'],
+    ...(isSuper() ? [['controls', 'Controls'], ['team', 'Team']] : [])];
   const ROLE = { lender: 'Seller', customer: 'Buyer', admin: 'Admin' };
   const STATUSES = ['draft', 'pending', 'verified', 'rejected', 'paused'];
   let tab = 'overview';
@@ -255,7 +258,7 @@ window.FarmAnswerAdmin = (ctx) => {
             num(u.listings || 0),
             esc(date(u.created_at)),
             u.last_seen ? `${esc(dateTime(u.last_seen))}<div class="small muted">${esc(where(u.last_city, u.last_country))}</div>` : '<span class="muted">Never</span>',
-            u.role === 'admin' || u.id === state.user.id ? '' : `<div class="row"><button class="btn small" type="button" data-suspend aria-label="${u.suspended ? 'Reinstate' : 'Suspend'} ${esc(u.name)}">${u.suspended ? 'Reinstate' : 'Suspend'}</button><button class="btn small danger" type="button" data-remove aria-label="Remove ${esc(u.name)}">Remove</button></div>`,
+            u.role === 'admin' || u.id === state.user.id ? '' : `<div class="row"><button class="btn small" type="button" data-suspend aria-label="${u.suspended ? 'Reinstate' : 'Suspend'} ${esc(u.name)}">${u.suspended ? 'Reinstate' : 'Suspend'}</button>${isSuper() ? `<button class="btn small danger" type="button" data-remove aria-label="Remove ${esc(u.name)}">Remove</button>` : ''}</div>`,
           ],
         }))) : nothing('No accounts match.', 'Try another account type or search.');
       },
@@ -264,29 +267,36 @@ window.FarmAnswerAdmin = (ctx) => {
       const b = e.target.closest('[data-suspend], [data-remove]'); if (!b) return;
       const u = rows.find((x) => String(x.id) === b.closest('[data-id]').dataset.id);
       const done = (message) => () => { toast(message); view.run(true); refreshCounts().catch(() => {}); };
-      const suspend = (value) => api(`/admin/users/${u.id}/suspend`, { method: 'POST', body: { suspended: value } });
+      const suspend = (value, reason) => api(`/admin/users/${u.id}/suspend`, { method: 'POST', body: { suspended: value, reason } });
       if (b.hasAttribute('data-remove')) {
         const count = u.listings || 0;
         ask({
           title: `Remove ${u.name}?`,
           fields: `<p>This permanently deletes the account${count ? ` and its ${num(count)} ${count === 1 ? 'listing' : 'listings'}` : ''}. It cannot be undone.</p>
-            <div class="field"><label for="d_confirm">Type <strong>${esc(u.email)}</strong> to confirm</label><input id="d_confirm" name="confirm" type="email" autocomplete="off" required></div>`,
+            <div class="field"><label for="d_confirm">Type <strong>${esc(u.email)}</strong> to confirm</label><input id="d_confirm" name="confirm" type="email" autocomplete="off" required></div>${reasonField()}`,
           submit: 'Remove account',
           run: (fd) => {
             const typed = String(fd.get('confirm')).trim();
             if (typed.toLowerCase() !== u.email.toLowerCase()) throw new Error('The email address does not match.');
-            return api(`/admin/users/${u.id}`, { method: 'DELETE', body: { confirm: u.email } });
+            return api(`/admin/users/${u.id}`, { method: 'DELETE', body: { confirm: u.email, reason: fd.get('reason') } });
           },
           after: done('Account removed.'),
         });
       } else if (u.suspended) {
-        busy(b, async () => { await suspend(false); done('Account reinstated.')(); });
+        ask({
+          title: `Reinstate ${u.name}?`,
+          fields: `<p>They will be able to log in again.</p>${reasonField()}`,
+          submit: 'Reinstate',
+          danger: false,
+          run: (fd) => suspend(false, fd.get('reason')),
+          after: done('Account reinstated.'),
+        });
       } else {
         ask({
           title: `Suspend ${u.name}?`,
-          fields: '<p>Their live listings will be paused. You can reinstate the account later.</p>',
+          fields: `<p>Their live listings will be paused. You can reinstate the account later.</p>${reasonField()}`,
           submit: 'Suspend',
-          run: () => suspend(true),
+          run: (fd) => suspend(true, fd.get('reason')),
           after: done('Account suspended.'),
         });
       }
@@ -348,13 +358,13 @@ window.FarmAnswerAdmin = (ctx) => {
         r.status === 'open' ? '<div class="row"><button class="btn small" type="button" data-act="dismiss">Dismiss</button><button class="btn small danger" type="button" data-act="takedown">Take down</button></div>' : '',
       ],
     }))) : nothing('No reports.', 'Reports from users will appear here.');
-    const resolve = (id, takedown) => api(`/admin/reports/${id}/resolve`, { method: 'POST', body: { takedown } });
+    const resolve = (id, takedown, reason) => api(`/admin/reports/${id}/resolve`, { method: 'POST', body: { takedown, reason } });
     const again = (message) => () => { toast(message); show('reports'); refreshCounts().catch(() => {}); };
     el.onclick = (e) => {
       const b = e.target.closest('[data-act]'); if (!b) return;
       const id = b.closest('[data-id]').dataset.id;
       if (b.dataset.act === 'dismiss') busy(b, async () => { await resolve(id, false); again('Report dismissed.')(); });
-      else ask({ title: 'Take down listing?', fields: '<p>The listing will be removed and its owner notified.</p>', submit: 'Take down', run: () => resolve(id, true), after: again('Listing taken down.') });
+      else ask({ title: 'Take down listing?', fields: `<p>The listing will be removed and its owner notified.</p>${reasonField()}`, submit: 'Take down', run: (fd) => resolve(id, true, fd.get('reason')), after: again('Listing taken down.') });
     };
   }
 
@@ -408,10 +418,195 @@ window.FarmAnswerAdmin = (ctx) => {
     await view.run();
   }
 
+  // ---------- flagged messages ----------
+  async function flags(el, alive) {
+    const view = filteredList(el, {
+      label: 'Flagged messages',
+      select: { name: 'status', label: 'Show', options: [['open', 'To review'], ['reviewed', 'Reviewed']] },
+      load: async ({ params, list, summary, current }) => {
+        const { results } = await api(`/admin/flags?${params}`);
+        if (!current() || !alive()) return;
+        summary.textContent = `${num(results.length)} flagged ${results.length === 1 ? 'message' : 'messages'}. Opening this list is recorded in the activity log.`;
+        list.innerHTML = results.length ? table('Flagged messages', ['Matched', 'Message', 'Sent by', 'Listing', 'When', ''], results.map((f) => ({
+          id: f.id,
+          cells: [
+            `<span class="pill pending">${esc(f.phrase)}</span>`,
+            esc(f.snippet),
+            `${esc(f.from_name)}<div class="small muted">${esc(f.from_email)}</div>`,
+            f.listing_title ? esc(f.listing_title) : '<span class="muted">Removed</span>',
+            esc(dateTime(f.created_at)),
+            f.status === 'open' ? '<button class="btn small" type="button" data-review>Mark reviewed</button>' : '',
+          ],
+        }))) : nothing('Nothing here.', 'Messages that match a scam phrase are listed here for review.');
+      },
+    });
+    view.list.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-review]'); if (!b) return;
+      busy(b, async () => {
+        await api(`/admin/flags/${b.closest('[data-id]').dataset.id}/review`, { method: 'POST', body: {} });
+        toast('Marked as reviewed.'); view.run(true);
+      });
+    });
+    await view.run();
+  }
+
+  // ---------- controls (super admin) ----------
+  const reasonField = (hint = 'Kept in the activity log with your name') => `<div class="field"><label for="d_why">Reason</label><input id="d_why" name="reason" minlength="5" maxlength="300" required autocomplete="off"><p class="hint">${esc(hint)}</p></div>`;
+
+  async function controls(el, alive) {
+    const c = await api('/admin/controls');
+    if (!alive()) return;
+    const s = c.settings;
+    const valueText = (k) => {
+      const type = c.spec[k].type;
+      if (type === 'bool') return s[k] ? 'On' : '<strong>Off</strong>';
+      if (type === 'text') return s[k] ? esc(s[k]) : '<span class="muted">None</span>';
+      return num(s[k]);
+    };
+    const flagNote = c.open_flags ? `<p class="small"><span class="pill pending">${num(c.open_flags)}</span> chat ${c.open_flags === 1 ? 'message is' : 'messages are'} waiting in <button class="linklike" type="button" data-goto="flags">Flagged chats</button>.</p>` : '';
+    el.innerHTML = `
+      ${flagNote}
+      <h2 class="h3">Switches and limits</h2>
+      <p class="small muted">Changes take effect within seconds. Turning off sign-ups or new conversations is the fast way to stop an attack; existing chats carry on.</p>
+      ${table('Platform controls', ['Control', 'Now', ''], Object.keys(c.spec).map((k) => ({
+        id: k,
+        cells: [esc(c.spec[k].label), valueText(k), '<button class="btn small" type="button" data-set>Change</button>'],
+      })))}
+      <h2 class="h3" style="margin-top:28px">Scam phrases</h2>
+      <p class="small muted">Plain phrases, not case sensitive. <strong>Flag</strong> lets the message through and lists it for review. <strong>Block</strong> stops it being sent.</p>
+      <form id="ruleForm" class="afilters">
+        <div class="field"><label for="r_phrase">New phrase</label><input id="r_phrase" name="phrase" minlength="4" maxlength="80" required autocomplete="off"></div>
+        <div class="field"><label for="r_action">Action</label><select id="r_action" name="action"><option value="flag">Flag for review</option><option value="block">Block the message</option></select></div>
+        <button class="btn" type="submit">Add phrase</button>
+      </form>
+      <p class="error" role="alert" id="ruleErr"></p>
+      ${c.rules.length ? table('Scam phrases', ['Phrase', 'Action', 'Status', ''], c.rules.map((r) => ({
+        id: r.id,
+        cells: [
+          `<strong>${esc(r.phrase)}</strong>`,
+          `<select data-rule-action aria-label="Action for ${esc(r.phrase)}"><option value="flag" ${r.action === 'flag' ? 'selected' : ''}>Flag</option><option value="block" ${r.action === 'block' ? 'selected' : ''}>Block</option></select>`,
+          r.active ? 'On' : '<span class="muted">Off</span>',
+          `<div class="row"><button class="btn small" type="button" data-rule-toggle>${r.active ? 'Turn off' : 'Turn on'}</button><button class="btn small danger" type="button" data-rule-remove>Remove</button></div>`,
+        ],
+      }))) : nothing('No phrases.', 'Add one above.')}`;
+
+    const again = (message) => () => { if (message) toast(message); show('controls'); };
+    const rule = (e) => e.target.closest('[data-id]').dataset.id;
+
+    el.onclick = (e) => {
+      const goto = e.target.closest('[data-goto]');
+      if (goto) { show(goto.dataset.goto); return; }
+      const set = e.target.closest('[data-set]');
+      if (set) {
+        const key = set.closest('[data-id]').dataset.id;
+        const spec = c.spec[key];
+        const input = spec.type === 'bool'
+          ? `<select id="d_val" name="value"><option value="true" ${s[key] ? 'selected' : ''}>On</option><option value="false" ${s[key] ? '' : 'selected'}>Off</option></select>`
+          : spec.type === 'int'
+            ? `<input id="d_val" name="value" type="number" min="${spec.min}" max="${spec.max}" step="1" value="${esc(s[key])}" required>`
+            : `<input id="d_val" name="value" maxlength="${spec.max}" value="${esc(s[key])}" placeholder="Leave empty to remove the notice">`;
+        ask({
+          title: spec.label,
+          fields: `<div class="field"><label for="d_val">${esc(spec.label)}</label>${input}</div>${reasonField()}`,
+          submit: 'Save',
+          danger: false,
+          run: (fd) => api('/admin/settings', { method: 'PUT', body: { key, value: fd.get('value'), reason: fd.get('reason') } }),
+          after: again('Saved.'),
+        });
+        return;
+      }
+      const toggle = e.target.closest('[data-rule-toggle]');
+      if (toggle) {
+        const row = toggle.closest('[data-id]');
+        const turningOff = toggle.textContent.trim() === 'Turn off';
+        busy(toggle, async () => { await api(`/admin/scam-rules/${row.dataset.id}`, { method: 'PUT', body: { active: !turningOff } }); again()(); });
+        return;
+      }
+      const remove = e.target.closest('[data-rule-remove]');
+      if (remove) busy(remove, async () => { await api(`/admin/scam-rules/${rule(e)}`, { method: 'DELETE', body: {} }); again('Phrase removed.')(); });
+    };
+    el.onchange = (e) => {
+      const sel = e.target.closest('[data-rule-action]'); if (!sel) return;
+      api(`/admin/scam-rules/${rule(e)}`, { method: 'PUT', body: { action: sel.value } }).then(again('Saved.')).catch((err) => { toast(err.message); show('controls'); });
+    };
+    $('#ruleForm', el).addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      $('#ruleErr', el).textContent = '';
+      api('/admin/scam-rules', { method: 'POST', body: { phrase: fd.get('phrase'), action: fd.get('action') } })
+        .then(again('Phrase added.'))
+        .catch((err) => { $('#ruleErr', el).textContent = err.message; });
+    });
+  }
+
+  // ---------- team (super admin) ----------
+  async function team(el, alive) {
+    const { results, mail } = await api('/admin/staff');
+    if (!alive()) return;
+    const access = (u) => (u.staff_role === 'moderator' ? 'Moderator' : 'Super admin');
+    el.innerHTML = `
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+        <p class="small muted" style="margin:0;max-width:60ch"><strong>Super admins</strong> can do everything. <strong>Moderators</strong> review listings, reports and flagged chats and can suspend sellers and buyers, but cannot remove accounts, change platform controls or manage the team.</p>
+        <button class="btn primary" type="button" data-invite>Invite staff</button>
+      </div>
+      ${mail ? '' : '<p class="small"><span class="pill pending">Email is not set up</span> Invitations cannot be emailed, so new staff would need to use "Forgot password".</p>'}
+      ${table('Staff', ['Person', 'Access', 'Last seen', ''], results.map((u) => ({
+        id: u.id,
+        cells: [
+          `<strong>${esc(u.name)}</strong>${u.id === state.user.id ? ' <span class="muted">(you)</span>' : ''}<div class="small muted">${esc(u.email)}</div>`,
+          esc(access(u)),
+          u.last_seen ? esc(dateTime(u.last_seen)) : '<span class="muted">Never</span>',
+          u.id === state.user.id ? '' : `<div class="row"><button class="btn small" type="button" data-role="${u.staff_role === 'moderator' ? 'super' : 'moderator'}">${u.staff_role === 'moderator' ? 'Make super admin' : 'Make moderator'}</button><button class="btn small danger" type="button" data-remove-staff>Remove</button></div>`,
+        ],
+      })))}`;
+    const again = (message) => () => { toast(message); show('team'); };
+    el.onclick = (e) => {
+      if (e.target.closest('[data-invite]')) {
+        ask({
+          title: 'Invite a staff member',
+          fields: `<div class="field"><label for="d_name">Name</label><input id="d_name" name="name" minlength="2" maxlength="80" required></div>
+            <div class="field"><label for="d_email">Email</label><input id="d_email" name="email" type="email" required></div>
+            <div class="field"><label for="d_role">Access</label><select id="d_role" name="staff_role"><option value="moderator">Moderator</option><option value="super">Super admin</option></select></div>
+            ${reasonField('Why this person is joining the team')}`,
+          submit: 'Send invitation',
+          danger: false,
+          run: async (fd) => { const r = await api('/admin/staff', { method: 'POST', body: Object.fromEntries(fd) }); emailed = r.emailed; },
+          after: () => { toast(emailed ? 'Invitation sent.' : 'Account created, but the email could not be sent. They can use "Forgot password".'); show('team'); },
+        });
+        return;
+      }
+      const row = e.target.closest('[data-id]');
+      if (!row) return;
+      const person = results.find((u) => String(u.id) === row.dataset.id);
+      const roleBtn = e.target.closest('[data-role]');
+      if (roleBtn) {
+        const to = roleBtn.dataset.role;
+        ask({
+          title: `Make ${person.name} ${to === 'moderator' ? 'a moderator' : 'a super admin'}?`,
+          fields: `<p>They will be signed out and need to log in again.</p>${reasonField()}`,
+          submit: 'Change access',
+          danger: false,
+          run: (fd) => api(`/admin/staff/${person.id}`, { method: 'PUT', body: { staff_role: to, reason: fd.get('reason') } }),
+          after: again('Access changed.'),
+        });
+      } else if (e.target.closest('[data-remove-staff]')) {
+        ask({
+          title: `Remove ${person.name} from the team?`,
+          fields: `<p>Their staff account is deleted and they lose access at once.</p>${reasonField()}`,
+          submit: 'Remove from team',
+          run: (fd) => api(`/admin/staff/${person.id}`, { method: 'DELETE', body: { reason: fd.get('reason') } }),
+          after: again('Removed from the team.'),
+        });
+      }
+    };
+    let emailed = false;
+  }
+
   // ---------- shell ----------
-  const SECTIONS = { overview, listings, users, queue, reports, activity };
+  const SECTIONS = { overview, listings, users, queue, reports, flags, activity, controls, team };
 
   async function show(name) {
+    if (!tabList().some(([k]) => k === name)) name = 'overview';
     tab = name;
     const mine = ++seq;
     const pane = $('#adminPane');
@@ -429,7 +624,7 @@ window.FarmAnswerAdmin = (ctx) => {
       <div class="page admin">
         <h1>${esc(t('admin'))}</h1>
         <div class="tabs" role="group" aria-label="Admin sections">
-          ${TABS.map(([k, label]) => `<button type="button" data-tab="${k}" aria-pressed="${tab === k}">${esc(label)}<span class="count"></span></button>`).join('')}
+          ${tabList().map(([k, label]) => `<button type="button" data-tab="${k}" aria-pressed="${tab === k}">${esc(label)}<span class="count"></span></button>`).join('')}
         </div>
         <div id="adminPane"></div>
       </div>`;
