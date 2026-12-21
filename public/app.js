@@ -733,10 +733,36 @@
     const input = document.getElementById(b.dataset.pw); const show = input.type === 'password';
     input.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show));
   });
+  // "Continue with Google": the button appears only when the server has a Google client ID.
+  let gisLoading;
+  const loadGis = () => (window.google && window.google.accounts ? Promise.resolve()
+    : (gisLoading ||= new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = resolve; s.onerror = reject; document.head.append(s); })));
+  const googleBlock = () => (state.meta.google_client_id ? '<div class="google-block"><div id="gbtn"></div><p class="or"><span>or</span></p></div>' : '');
+  async function mountGoogle(getRole) {
+    const box = $('#gbtn'); if (!box) return;
+    const finish = (r) => afterLogin(r.user);
+    try { await loadGis(); } catch { $('.google-block').remove(); return; }
+    window.google.accounts.id.initialize({
+      client_id: state.meta.google_client_id,
+      callback: async ({ credential }) => {
+        try {
+          const r = await api('/auth/google', { method: 'POST', body: { credential, role: getRole() } });
+          if (!r.needs_role) return finish(r);
+          formDialog({
+            title: 'Almost there', submit: 'Continue',
+            fields: `<fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend><div class="role-pick"><label><input type="radio" name="role" value="customer" checked> <span>${esc(t('role_customer'))}</span></label><label><input type="radio" name="role" value="lender"> <span>${esc(t('role_lender'))}</span></label></div></fieldset>`,
+            onSubmit: async (fd) => finish(await api('/auth/google', { method: 'POST', body: { credential, role: fd.get('role') } })),
+          });
+        } catch (err) { toast(err.message); }
+      },
+    });
+    window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(400, box.clientWidth || 400) });
+  }
   function viewLogin() {
     main.innerHTML = authShell(`
         <h1>Log in</h1>
         <p class="sub">Welcome back. Log in to see owner contacts, save land and message owners.</p>
+        ${googleBlock()}
         <form id="loginForm" novalidate>
           <div class="field"><label for="l_email">${esc(t('email'))}</label><input id="l_email" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><div class="label-row"><label for="l_pw">${esc(t('password'))}</label><a class="small" href="#/forgot">Forgot password?</a></div>
@@ -745,6 +771,7 @@
           <button class="btn primary block" type="submit">Log in</button>
         </form>
         <p class="switch">New to FarmAnswer? <a href="#/register">Create an account</a></p>`);
+    mountGoogle(() => undefined);
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -793,6 +820,7 @@
     main.innerHTML = authShell(`
         <h1>Create your account</h1>
         <p class="sub">It is free. Tell us what you are here to do.</p>
+        ${googleBlock()}
         <form id="regForm">
           <fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend>
             <div class="role-pick">
@@ -810,6 +838,7 @@
           <p class="fine">By signing up you agree to the <a href="#/terms">Terms</a> and the <a href="#/privacy">Privacy policy</a>.</p>
         </form>
         <p class="switch">Already have an account? <a href="#/login">Log in</a></p>`);
+    mountGoogle(() => (document.querySelector('input[name=role]:checked') || {}).value);
     $('#regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('button', e.target); btn.disabled = true;

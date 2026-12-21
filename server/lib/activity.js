@@ -52,6 +52,7 @@ const id = (m) => `listing #${m[1]}`;
 const RULES = [
   ['POST', /^\/api\/auth\/register$/, 'registered'],
   ['POST', /^\/api\/auth\/login$/, 'signed in'],
+  ['POST', /^\/api\/auth\/google$/, 'signed in', () => 'Google'],
   ['POST', /^\/api\/auth\/logout$/, 'signed out'],
   ['POST', /^\/api\/auth\/verify-email$/, 'verified email'],
   ['POST', /^\/api\/auth\/reset-password$/, 'reset password'],
@@ -90,6 +91,7 @@ function record(req, res, next) {
       return;
     }
     if (res.statusCode >= 400) return;
+    if (action === 'signed in' && !user) return; // Google still needs to know the role
     if (action === 'suspended user' && res.locals.suspended === false) action = 'reinstated user';
     log(req, action, { user, detail: detail ? detail(match, req, res) : null });
     if (res.locals.actor) seen(req, res.locals.actor, true).catch((e) => console.warn('[activity]', e.message));

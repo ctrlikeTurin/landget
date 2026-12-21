@@ -8,6 +8,7 @@ const v = require('../lib/validate');
 const { checkEmail } = require('../lib/email');
 const { configured, sendMail } = require('../lib/mail');
 const { sendCode, confirmCode, secondsUntilResend } = require('../lib/verification');
+const google = require('../lib/google');
 
 const router = express.Router();
 
@@ -61,6 +62,33 @@ router.post('/login', loginLimiter, async (req, res) => {
   const ok = bcrypt.compareSync(String((req.body && req.body.password) || ''), user ? user.password_hash : '$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv');
   if (!user || !ok) return res.status(401).json({ error: 'Email or password is incorrect.' });
   if (user.suspended) return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
+  issue(res, user);
+  res.locals.actor = user;
+  res.json({ user: publicUser(user) });
+});
+
+// "Continue with Google": signs in, or creates the account when the email is new.
+router.post('/google', loginLimiter, async (req, res) => {
+  const audience = google.clientId();
+  if (!audience) return res.status(404).json({ error: 'Google sign-in is not set up.' });
+  let g;
+  try { g = await google.verify(String((req.body && req.body.credential) || ''), audience); } catch (e) {
+    console.warn('[google] sign-in refused:', e.message);
+    return res.status(401).json({ error: 'Google sign-in failed. Please try again.' });
+  }
+  let user = await db.get('SELECT * FROM users WHERE email = ?', g.email);
+  if (user) {
+    if (user.role === 'admin') return res.status(403).json({ error: 'Admins sign in with their password.' });
+    if (user.suspended) return res.status(403).json({ error: 'This account has been suspended. Contact support.' });
+    if (!user.email_verified) { await db.run('UPDATE users SET email_verified = 1 WHERE id = ?', user.id); user.email_verified = 1; }
+  } else {
+    const role = req.body && req.body.role;
+    if (!['lender', 'customer'].includes(role)) return res.json({ needs_role: true });
+    const name = g.name.slice(0, 80).padEnd(2, ' ');
+    const id = await db.insert('INSERT INTO users (name, email, phone, password_hash, role, email_verified) VALUES (?, ?, ?, ?, ?, 1)',
+      name, g.email, null, bcrypt.hashSync(crypto.randomBytes(24).toString('base64url'), 10), role);
+    user = await db.get('SELECT * FROM users WHERE id = ?', id);
+  }
   issue(res, user);
   res.locals.actor = user;
   res.json({ user: publicUser(user) });

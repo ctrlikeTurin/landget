@@ -34,6 +34,8 @@ services:
         sync: false
       - key: MAIL_FROM             # sender address verified in Brevo
         sync: false
+      - key: GOOGLE_CLIENT_ID      # optional; turns on "Continue with Google" (public value, from Google Cloud Console)
+        sync: false
       - key: PROXY_SECRET          # optional; same value as the Cloudflare Pages secret, gives per-visitor rate limits
         sync: false
       - key: APP_URL

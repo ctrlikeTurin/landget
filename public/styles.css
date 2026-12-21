@@ -581,3 +581,7 @@ body.is-home:not(.scrolled) .map-toggle { display: none; }
 }
 .summary dt::first-letter { text-transform: uppercase; }
 @media (max-width: 760px) { body:has(.inbox.has-thread) #chatFab { display: none; } }
+.google-block { margin-bottom: 4px; }
+#gbtn { min-height: 44px; display: flex; justify-content: center; }
+.or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--muted); font-size: .85rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }

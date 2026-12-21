@@ -143,3 +143,8 @@ For a custom domain, add the domain to Cloudflare, create a `CNAME` to `<app>.on
 ## Disclaimer
 
 FarmAnswer connects people; it does not process payments or guarantee titles. Users should always visit the land, do an official search, and use a lawyer.
+
+## Continue with Google (optional)
+1. In Google Cloud Console, create a project, then **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
+2. Under **Authorized JavaScript origins** add every address people use to open the site (for example `https://farm-answer.pages.dev` and your Render address). No redirect URI is needed.
+3. Set `GOOGLE_CLIENT_ID` to the client ID and redeploy. The button appears on the log in and sign up pages. Admin accounts can't use it.

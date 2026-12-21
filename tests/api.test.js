@@ -457,3 +457,52 @@ describe('example listings', () => {
     assert.equal(serialize({ ...row, is_example: 0 }).verification_level, 3);
   });
 });
+
+describe('continue with Google', () => {
+  const { generateKeyPairSync } = require('crypto');
+  const jwt = require('jsonwebtoken');
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pem = publicKey.export({ type: 'spki', format: 'pem' });
+  const CID = 'test-client.apps.googleusercontent.com';
+  const realFetch = global.fetch;
+  before(() => {
+    process.env.GOOGLE_CLIENT_ID = CID;
+    global.fetch = async (u, o) => (String(u).includes('oauth2/v1/certs') ? { ok: true, json: async () => ({ k1: pem }) } : realFetch(u, o));
+  });
+  after(() => { delete process.env.GOOGLE_CLIENT_ID; global.fetch = realFetch; });
+  const token = (over = {}, opts = {}) => jwt.sign({ iss: 'https://accounts.google.com', aud: CID, sub: '1', email: 'grace@t.test', email_verified: true, name: 'Grace Test', ...over }, privateKey, { algorithm: 'RS256', keyid: 'k1', expiresIn: '1h', ...opts });
+
+  test('a new person picks a role, then is signed in and verified', async () => {
+    const a = agent();
+    const first = await a.post('/api/auth/google').send({ credential: token() }).expect(200);
+    assert.equal(first.body.needs_role, true);
+    const done = await a.post('/api/auth/google').send({ credential: token(), role: 'lender' }).expect(200);
+    assert.equal(done.body.user.email, 'grace@t.test');
+    assert.equal(done.body.user.role, 'lender');
+    assert.equal((await a.get('/api/auth/me')).body.user.email, 'grace@t.test');
+    assert.equal((await db.get('SELECT email_verified FROM users WHERE email = ?', 'grace@t.test')).email_verified, 1);
+    // the same person again signs in without being asked anything
+    await agent().post('/api/auth/google').send({ credential: token() }).expect(200).expect((r) => assert.equal(r.body.user.role, 'lender'));
+  });
+  test('forged, expired, unverified and wrong-audience tokens are refused', async () => {
+    const bad = [
+      jwt.sign({ iss: 'https://accounts.google.com', aud: CID, email: 'x@t.test', email_verified: true }, 'guess', { algorithm: 'HS256' }),
+      token({ aud: 'someone-else' }),
+      token({ email_verified: false }),
+      token({ iss: 'https://evil.example' }),
+      token({}, { expiresIn: -60 }),
+      'not-a-token',
+    ];
+    for (const credential of bad) await agent().post('/api/auth/google').send({ credential, role: 'customer' }).expect(401);
+    assert.equal(await db.get('SELECT 1 FROM users WHERE email = ?', 'nobody@t.test'), undefined);
+  });
+  test('an admin account cannot be entered through Google', async () => {
+    await db.run('INSERT INTO users (name, email, password_hash, role, email_verified) VALUES (?, ?, ?, ?, 1)', 'Boss', 'boss@t.test', 'x', 'admin');
+    await agent().post('/api/auth/google').send({ credential: token({ email: 'boss@t.test' }), role: 'customer' }).expect(403);
+  });
+  test('without a client ID the feature is off', async () => {
+    delete process.env.GOOGLE_CLIENT_ID;
+    await agent().post('/api/auth/google').send({ credential: token() }).expect(404);
+    process.env.GOOGLE_CLIENT_ID = CID;
+  });
+});

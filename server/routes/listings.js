@@ -144,6 +144,7 @@ router.get('/meta', (_req, res) => {
   res.json({
     land_types: v.LAND_TYPES, listing_types: v.LISTING_TYPES, size_units: Object.keys(v.SIZE_UNITS),
     price_units: v.PRICE_UNITS, duration_units: v.DURATION_UNITS, currencies: v.CURRENCIES,
+    google_client_id: process.env.GOOGLE_CLIENT_ID || null,
     permitted: v.PERMITTED, prohibited: v.PROHIBITED, features: v.FEATURE_KEYS,
   });
 });

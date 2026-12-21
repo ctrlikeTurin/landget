@@ -30,14 +30,16 @@ app.use(helmet({
   contentSecurityPolicy: {
     useDefaults: true,
     directives: {
-      'script-src': ["'self'", 'https://unpkg.com'],
-      'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com'],
+      'script-src': ["'self'", 'https://unpkg.com', 'https://accounts.google.com/gsi/client'],
+      'style-src': ["'self'", "'unsafe-inline'", 'https://unpkg.com', 'https://accounts.google.com/gsi/style'],
       'img-src': ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com', 'https://unpkg.com', ...(storage.publicOrigin ? [storage.publicOrigin] : [])],
-      'connect-src': ["'self'", 'https://nominatim.openstreetmap.org'],
-      'frame-src': ["'self'"],
+      'connect-src': ["'self'", 'https://nominatim.openstreetmap.org', 'https://accounts.google.com/gsi/'],
+      'frame-src': ["'self'", 'https://accounts.google.com/gsi/'],
     },
   },
   crossOriginEmbedderPolicy: false,
+  // Google's sign-in window needs to talk back to this page.
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   // OpenStreetMap's tile servers reject requests without a Referer; send just our origin.
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
