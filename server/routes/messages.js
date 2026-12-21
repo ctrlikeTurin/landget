@@ -3,6 +3,8 @@ const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
+const settings = require('../lib/settings');
+const scam = require('../lib/scam');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -19,6 +21,7 @@ async function threadFor(user, listingId) {
   if (user.role !== 'customer') throw httpError(403, 'Only customer accounts can contact owners.');
   const existing = await db.get('SELECT * FROM threads WHERE listing_id = ? AND customer_id = ?', l.id, user.id);
   if (existing) return existing;
+  if (!(await settings.get('new_conversations_open'))) throw httpError(503, 'New conversations are paused for a short while. Please try again later.');
   return getThread(await db.insert('INSERT INTO threads (listing_id, customer_id, lender_id) VALUES (?, ?, ?)', l.id, user.id, l.owner_id));
 }
 
@@ -68,8 +71,11 @@ router.get('/threads/:id', async (req, res) => {
 
 router.post('/', async (req, res) => {
   const body = v.str(req.body.body, 'Message', { min: 1, max: 2000, required: true });
+  const hit = await scam.scan(body);
+  if (hit.block) return res.status(400).json({ error: scam.BLOCKED });
   const t = await resolveThread(req);
   await post(db, t, req.user, body);
+  if (hit.hits.length) await scam.record(t.id, req.user.id, hit.hits, body);
   const l = await db.get('SELECT title FROM listings WHERE id = ?', t.listing_id);
   await notify(other(t, req.user), 'message', `New message from ${req.user.name}`, `${l.title}: ${body.slice(0, 120)}`, `#/inbox/${t.id}`);
   res.status(201).json({ thread_id: t.id });

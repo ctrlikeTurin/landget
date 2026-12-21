@@ -3,6 +3,7 @@ const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
+const scam = require('../lib/scam');
 const { resolveThread, post, other, getThread, isParty } = require('./messages');
 
 const router = express.Router();
@@ -24,7 +25,10 @@ const createOffer = (q, t, user, input) => q.insert(
 // Customer makes an offer on a listing (opens the thread if needed).
 router.post('/', async (req, res) => {
   const input = offerInput(req.body);
+  const hit = await scam.scan(input.message);
+  if (hit.block) return res.status(400).json({ error: scam.BLOCKED });
   const t = await resolveThread(req);
+  if (hit.hits.length) await scam.record(t.id, req.user.id, hit.hits, input.message);
   if (req.user.id !== t.customer_id) return res.status(403).json({ error: 'Only the customer can open with an offer. Use counter-offer instead.' });
   if (await db.get("SELECT 1 FROM offers WHERE thread_id = ? AND status = 'offered'", t.id)) {
     return res.status(409).json({ error: 'There is already an open offer in this conversation. Wait for a response.' });

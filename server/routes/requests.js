@@ -5,6 +5,8 @@ const notify = require('../lib/notify');
 const v = require('../lib/validate');
 const { resolveThread, post } = require('./messages');
 const { sendMail } = require('../lib/mail');
+const settings = require('../lib/settings');
+const scam = require('../lib/scam');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -44,9 +46,18 @@ router.post('/', async (req, res) => {
   const start = v.str(req.body.start_date, 'Start date', { max: 20 }) || null;
   const message = v.str(req.body.message, 'Message', { min: 5, max: 1500, required: true });
 
+  const hit = await scam.scan(message);
+  if (hit.block) return res.status(400).json({ error: scam.BLOCKED });
   const t = await resolveThread(req); // customers only; 404 for missing listings, 400 for your own
   const l = await db.get('SELECT title, currency, listing_types FROM listings WHERE id = ?', t.listing_id);
   if (!l.listing_types.split(',').includes(kind)) return res.status(400).json({ error: `This listing is not offered for ${kind}.` });
+  const cap = await settings.get('max_requests_per_day');
+  const recent = await db.all('SELECT created_at FROM requests WHERE customer_id = ? ORDER BY id DESC LIMIT ?', req.user.id, cap);
+  const dayAgo = Date.now() - 24 * 3600 * 1000;
+  const when = (x) => (x instanceof Date ? x.getTime() : new Date(`${String(x).replace(' ', 'T')}Z`).getTime());
+  if (recent.length >= cap && when(recent[recent.length - 1].created_at) > dayAgo) {
+    return res.status(429).json({ error: `You can send up to ${cap} requests a day. Try again tomorrow.` });
+  }
   if (await db.get("SELECT 1 FROM requests WHERE thread_id = ? AND customer_id = ? AND status IN ('new','replied')", t.id, req.user.id)) {
     return res.status(409).json({ error: 'You already have an open request on this listing. Wait for the owner to answer it.' });
   }
@@ -64,6 +75,7 @@ router.post('/', async (req, res) => {
     await post(q, t, req.user, `${bits.join(' · ')}\n${message}`);
     return rid;
   });
+  if (hit.hits.length) await scam.record(t.id, req.user.id, hit.hits, message);
   await notify(t.lender_id, 'request', `New request on ${l.title}`, `${req.user.name} wants to ${KIND_LABEL[kind]} it`, '#/requests');
   emailSeller(t.lender_id, { buyer: req.user.name, title: l.title, kind, size, budget, start, message, currency: l.currency });
   res.status(201).json({ id, thread_id: t.id });

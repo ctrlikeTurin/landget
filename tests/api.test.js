@@ -362,13 +362,13 @@ describe('admin dashboard', () => {
     const seller = await register('lender', 'gone@t.test');
     const made = await listingForm(seller.post('/api/listings'), { deed_number: 'GONE/1' }).expect(201);
     const { id } = (await db.get("SELECT id FROM users WHERE email = 'gone@t.test'"));
-    await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'someone@else.test' }).expect(400);
-    const r = await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'gone@t.test' }).expect(200);
+    await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'someone@else.test', reason: 'Checked the records' }).expect(400);
+    const r = await admin.delete(`/api/admin/users/${id}`).send({ confirm: 'gone@t.test', reason: 'Checked the records' }).expect(200);
     assert.equal(r.body.listings_removed, 1);
     assert.equal(await db.get('SELECT 1 FROM listings WHERE id = ?', made.body.listing.id), undefined);
     await seller.get('/api/listings/mine').expect(401);
     const self = await db.get("SELECT id FROM users WHERE role = 'admin'");
-    await admin.delete(`/api/admin/users/${self.id}`).send({ confirm: 'admin@t.test' }).expect(400);
+    await admin.delete(`/api/admin/users/${self.id}`).send({ confirm: 'admin@t.test', reason: 'Checked the records' }).expect(400);
   });
 });
 
@@ -424,10 +424,10 @@ describe('on-site GPS check + verification levels', () => {
   });
   test('only admins raise levels, and each level needs evidence', async () => {
     await lender.post(`/api/admin/listings/${listingId}/level`).send({ level: 2, title_search_ref: 'X' }).expect(403);
-    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 2 }).expect(400);
-    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 2, title_search_ref: 'ARDHISASA-SRCH-123' }).expect(200);
-    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 3 }).expect(400);
-    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 3, site_visit_note: 'Agent visited, beacons match' }).expect(200);
+    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 2, reason: 'Checked the records' }).expect(400);
+    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 2, title_search_ref: 'ARDHISASA-SRCH-123', reason: 'Checked the records' }).expect(200);
+    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 3, reason: 'Checked the records' }).expect(400);
+    await admin.post(`/api/admin/listings/${listingId}/level`).send({ level: 3, site_visit_note: 'Agent visited, beacons match', reason: 'Checked the records' }).expect(200);
     const pub = (await customer.get(`/api/listings/${listingId}`)).body.listing;
     assert.equal(pub.verification_level, 3);
     assert.equal(pub.title_search_ref, undefined); // the reference stays internal
@@ -550,5 +550,107 @@ describe('requests', () => {
     await customer.post(`/api/requests/${requestId}/status`).send({ status: 'closed' }).expect(200);
     await lender.post(`/api/requests/${requestId}/status`).send({ status: 'declined' }).expect(400); // closed is final
     await customer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'A new request after closing' }).expect(201);
+  });
+});
+
+describe('admin controls, staff and scam rules', () => {
+  let mod, buyer;
+  const why = { reason: 'Testing the controls' };
+  const setting = (key, value) => admin.put('/api/admin/settings').send({ key, value, ...why });
+
+  before(async () => { buyer = await register('customer', 'customer3@t.test'); });
+
+  test('sensitive actions need a written reason, and the log keeps it', async () => {
+    await setting('banner', 'x').expect(200);
+    await admin.put('/api/admin/settings').send({ key: 'banner', value: 'x' }).expect(400);
+    const uid = (await db.get("SELECT id FROM users WHERE email = 'customer3@t.test'")).id;
+    await admin.post(`/api/admin/users/${uid}/suspend`).send({ suspended: true }).expect(400);
+    await admin.post(`/api/admin/users/${uid}/suspend`).send({ suspended: true, reason: 'Spam in chats' }).expect(200);
+    await admin.post(`/api/admin/users/${uid}/suspend`).send({ suspended: false, reason: 'Cleared after review' }).expect(200);
+    const log = (await admin.get('/api/admin/activity').expect(200)).body.results;
+    assert.ok(log.some((a) => a.action === 'suspended user' && /why: Spam in chats/.test(a.detail)));
+    assert.ok(log.some((a) => a.action === 'changed setting' && /why: Testing the controls/.test(a.detail)));
+  });
+
+  test('a moderator can review but not reconfigure or remove', async () => {
+    const r = await admin.post('/api/admin/staff').send({ name: 'Mo Derator', email: 'mod@t.test', staff_role: 'moderator', ...why }).expect(201);
+    assert.equal(r.body.emailed, true);
+    const invite = outbox.filter((m) => m.to === 'mod@t.test').at(-1);
+    const token = invite.text.match(/\/reset\/([a-f0-9]{64})/)[1];
+    await request(app).post('/api/auth/reset-password').send({ token, password: 'Passw0rd!mod' }).expect(200);
+    mod = agent();
+    const login = await mod.post('/api/auth/login').send({ email: 'mod@t.test', password: 'Passw0rd!mod' }).expect(200);
+    assert.equal(login.body.user.staff_role, 'moderator');
+    await mod.get('/api/admin/controls').expect(403);
+    await mod.put('/api/admin/settings').send({ key: 'banner', value: 'hi', ...why }).expect(403);
+    await mod.post('/api/admin/scam-rules').send({ phrase: 'free money now' }).expect(403);
+    await mod.post('/api/admin/staff').send({ name: 'X Y', email: 'z@t.test', staff_role: 'super', ...why }).expect(403);
+    await mod.delete('/api/admin/users/999').send({ confirm: 'x', ...why }).expect(403);
+    await mod.get('/api/admin/flags').expect(200);
+    await mod.get('/api/admin/users').expect(200);
+    const modId = (await db.get("SELECT id FROM users WHERE email = 'mod@t.test'")).id;
+    await mod.post(`/api/admin/users/${(await db.get("SELECT id FROM users WHERE email = 'admin@t.test'")).id}/suspend`).send({ suspended: true, ...why }).expect(403);
+    await admin.delete(`/api/admin/staff/${modId}`).send({ ...why }).expect(200);
+    await mod.get('/api/admin/users').expect(401); // removed staff lose access at once
+  });
+
+  test('you cannot remove or demote the last super admin', async () => {
+    const me = (await db.get("SELECT id FROM users WHERE email = 'admin@t.test'")).id;
+    await admin.delete(`/api/admin/staff/${me}`).send({ ...why }).expect(400);
+    await admin.put(`/api/admin/staff/${me}`).send({ staff_role: 'moderator', ...why }).expect(400);
+  });
+
+  test('kill switches pause sign-ups and new conversations only', async () => {
+    await setting('signups_open', false).expect(200);
+    await request(app).post('/api/auth/register').send({ name: 'Late Comer', email: 'newcomer@t.test', password: 'Passw0rd!', role: 'customer' }).expect(503);
+    await setting('signups_open', true).expect(200);
+    await request(app).post('/api/auth/register').send({ name: 'Late Comer', email: 'newcomer@t.test', password: 'Passw0rd!', role: 'customer' }).expect(201);
+
+    await setting('new_conversations_open', false).expect(200);
+    await buyer.post('/api/messages').send({ listing_id: listingId, body: 'Is it available?' }).expect(503);
+    await customer.post('/api/messages').send({ listing_id: listingId, body: 'Still interested' }).expect(201); // an existing chat carries on
+    await setting('new_conversations_open', true).expect(200);
+    await buyer.post('/api/messages').send({ listing_id: listingId, body: 'Is it available?' }).expect(201);
+  });
+
+  test('the banner reaches the public meta endpoint', async () => {
+    await setting('banner', 'Inspect land in person before paying anyone.').expect(200);
+    assert.equal((await request(app).get('/api/listings/meta')).body.banner, 'Inspect land in person before paying anyone.');
+    await setting('banner', '').expect(200);
+  });
+
+  test('limits: listings per seller and requests per day', async () => {
+    await setting('max_active_listings', 1).expect(200);
+    const r = await listingForm(lender.post('/api/listings'), { title: 'One too many' });
+    assert.equal(r.status, 400);
+    assert.match(r.body.error, /up to 1 listings/);
+    await setting('max_active_listings', 20).expect(200);
+    await admin.put('/api/admin/settings').send({ key: 'max_active_listings', value: 0, ...why }).expect(400);
+
+    await setting('max_requests_per_day', 1).expect(200);
+    await buyer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'First request today' }).expect(201);
+    await buyer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'Second request today' }).expect(429);
+    await setting('max_requests_per_day', 10).expect(200);
+  });
+
+  test('scam phrases: starter list flags, block rules stop, and every look at flags is logged', async () => {
+    const sent = await customer.post('/api/messages').send({ listing_id: listingId, body: 'Please send the deposit before viewing the plot' }).expect(201);
+    assert.ok(sent.body.thread_id);
+    let flags = (await admin.get('/api/admin/flags').expect(200)).body.results;
+    assert.ok(flags.some((f) => f.phrase === 'send the deposit' && /deposit/.test(f.snippet)));
+    await admin.post('/api/admin/scam-rules').send({ phrase: 'Wire  Me  Cash', action: 'block' }).expect(201);
+    await admin.post('/api/admin/scam-rules').send({ phrase: 'wire me cash' }).expect(409); // same after tidying
+    const blocked = await customer.post('/api/messages').send({ listing_id: listingId, body: 'ok, wire me cash today' }).expect(400);
+    assert.match(blocked.body.error, /can't be sent/);
+    await admin.post(`/api/admin/flags/${flags[0].id}/review`).expect(200);
+    await admin.post(`/api/admin/flags/${flags[0].id}/review`).expect(404);
+    const reviewed = flags[0].id;
+    assert.ok(!(await admin.get('/api/admin/flags').expect(200)).body.results.some((f) => f.id === reviewed), 'a reviewed flag leaves the open list');
+    const log = (await admin.get('/api/admin/activity?action=viewed%20flagged%20messages').expect(200)).body.results;
+    assert.ok(log.length >= 2, 'opening the flags list is recorded');
+    const rule = (await admin.get('/api/admin/controls').expect(200)).body.rules.find((r) => r.phrase === 'wire me cash');
+    await admin.delete(`/api/admin/scam-rules/${rule.id}`).expect(200);
+    await customer.post('/api/messages').send({ listing_id: listingId, body: 'ok, wire me cash today' }).expect(201);
+    await lender.get('/api/admin/flags').expect(403);
   });
 });

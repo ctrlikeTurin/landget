@@ -69,10 +69,18 @@ const RULES = [
   ['POST', /^\/api\/messages\/?$/, 'sent message'], // never the content
   ['POST', /^\/api\/admin\/listings\/(\d+)\/approve$/, 'approved listing', id],
   ['POST', /^\/api\/admin\/listings\/(\d+)\/reject$/, 'rejected listing', id],
-  ['POST', /^\/api\/admin\/listings\/(\d+)\/level$/, 'set verification level', id],
-  ['POST', /^\/api\/admin\/users\/(\d+)\/suspend$/, 'suspended user', (m) => `user #${m[1]}`],
+  ['POST', /^\/api\/admin\/listings\/(\d+)\/level$/, 'set verification level', (m, _req, res) => `listing #${m[1]} · why: ${String(res.locals.reason || '').slice(0, 100)}`],
+  ['POST', /^\/api\/admin\/users\/(\d+)\/suspend$/, 'suspended user', (m, _req, res) => `user #${m[1]} · why: ${String(res.locals.reason || '').slice(0, 100)}`],
   ['DELETE', /^\/api\/admin\/users\/(\d+)$/, 'removed user', (_m, _req, res) => res.locals.detail],
-  ['POST', /^\/api\/admin\/reports\/(\d+)\/resolve$/, 'resolved report', (m) => `report #${m[1]}`],
+  ['POST', /^\/api\/admin\/reports\/(\d+)\/resolve$/, 'resolved report', (m, _req, res) => `report #${m[1]}${res.locals.reason ? ` · removed listing · why: ${res.locals.reason.slice(0, 100)}` : ''}`],
+  ['POST', /^\/api\/admin\/flags\/(\d+)\/review$/, 'reviewed flagged message', (_m, _req, res) => res.locals.detail],
+  ['PUT', /^\/api\/admin\/settings$/, 'changed setting', (_m, _req, res) => res.locals.detail],
+  ['POST', /^\/api\/admin\/scam-rules$/, 'added scam phrase', (_m, _req, res) => res.locals.detail],
+  ['PUT', /^\/api\/admin\/scam-rules\/(\d+)$/, 'edited scam phrase', (_m, _req, res) => res.locals.detail],
+  ['DELETE', /^\/api\/admin\/scam-rules\/(\d+)$/, 'removed scam phrase', (_m, _req, res) => res.locals.detail],
+  ['POST', /^\/api\/admin\/staff$/, 'invited staff', (_m, _req, res) => res.locals.detail],
+  ['PUT', /^\/api\/admin\/staff\/(\d+)$/, 'changed staff role', (_m, _req, res) => res.locals.detail],
+  ['DELETE', /^\/api\/admin\/staff\/(\d+)$/, 'removed staff', (_m, _req, res) => res.locals.detail],
 ];
 
 function record(req, res, next) {
@@ -99,9 +107,13 @@ function record(req, res, next) {
   next();
 }
 
+// Staff actions on accounts, settings and chats are the audit trail: kept a year, and nothing in the app deletes them earlier.
+const AUDIT_ACTIONS = ['suspended user', 'reinstated user', 'removed user', 'set verification level', 'resolved report', 'rejected listing', 'approved listing',
+  'changed setting', 'added scam phrase', 'edited scam phrase', 'removed scam phrase', 'invited staff', 'changed staff role', 'removed staff', 'viewed flagged messages', 'reviewed flagged message'];
+const cut = (days) => new Date(Date.now() - days * 86400000).toISOString().replace('T', ' ').slice(0, 19);
 async function prune() {
-  const cutoff = new Date(Date.now() - KEEP_DAYS * 86400000).toISOString().replace('T', ' ').slice(0, 19);
-  await db.run('DELETE FROM activity WHERE created_at < ?', cutoff);
+  await db.run(`DELETE FROM activity WHERE created_at < ? AND action NOT IN (${AUDIT_ACTIONS.map(() => '?').join(',')})`, cut(KEEP_DAYS), ...AUDIT_ACTIONS);
+  await db.run('DELETE FROM activity WHERE created_at < ?', cut(365));
 }
 const sweep = () => db.ready.then(prune).catch((e) => console.warn('[activity]', e.message));
 sweep();

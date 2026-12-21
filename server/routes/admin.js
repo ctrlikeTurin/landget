@@ -1,14 +1,28 @@
 const express = require('express');
 const db = require('../db');
-const { requireRole } = require('../middleware/auth');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
+const { requireRole, requireSuper } = require('../middleware/auth');
+const settings = require('../lib/settings');
+const scam = require('../lib/scam');
+const activity = require('../lib/activity');
+const { checkEmail } = require('../lib/email');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
 const { serializeFull, getListing, LEVELS } = require('./listings');
 const storage = require('../lib/storage');
-const { configured } = require('../lib/mail');
+const { configured, sendMail } = require('../lib/mail');
 
 const router = express.Router();
 router.use(requireRole('admin'));
+
+// Sensitive actions need a written reason. It goes into the activity log next to who did it and when.
+const reasonOf = (req, res) => {
+  const reason = v.str(req.body && req.body.reason, 'Reason', { min: 5, max: 300, required: true });
+  res.locals.reason = reason.replace(/\s+/g, ' ');
+  return reason;
+};
+const isModerator = (u) => u.staff_role === 'moderator';
 
 router.get('/stats', async (_req, res) => {
   const c = async (sql) => (await db.get(sql)).n;
@@ -106,7 +120,8 @@ router.get('/activity', async (req, res) => {
 });
 
 // Permanent removal of an account and everything it owns. Suspending is the reversible choice.
-router.delete('/users/:id', async (req, res) => {
+router.delete('/users/:id', requireSuper, async (req, res) => {
+  reasonOf(req, res);
   const id = Number(req.params.id) || 0;
   const u = await db.get('SELECT id, email, role FROM users WHERE id = ?', id);
   if (!u) return res.status(404).json({ error: 'User not found.' });
@@ -124,7 +139,7 @@ router.delete('/users/:id', async (req, res) => {
     ...sitePhotos.map((p) => storage.remove('private', p.photo)),
     ...docs.flatMap((d) => [storage.remove('private', d.deed_file), storage.remove('private', d.id_file)]),
   ]);
-  res.locals.detail = `user #${id} (${u.role === 'lender' ? 'seller' : 'buyer'}), ${docs.length} listing(s)`;
+  res.locals.detail = `user #${id} (${u.role === 'lender' ? 'seller' : 'buyer'}), ${docs.length} listing(s) · why: ${res.locals.reason.slice(0, 100)}`;
   res.json({ ok: true, listings_removed: docs.length });
 });
 
@@ -168,6 +183,7 @@ router.post('/listings/:id/level', async (req, res) => {
   const l = await getListing(req.params.id);
   if (!l) return res.status(404).json({ error: 'Listing not found.' });
   if (!['verified', 'paused'].includes(l.status)) return res.status(400).json({ error: 'Approve the listing before setting a higher level.' });
+  reasonOf(req, res);
   const level = v.num(req.body.level, 'Level', { min: 1, max: 3, required: true });
   if (!Number.isInteger(level)) throw new v.ValidationError('Level must be 1, 2 or 3.');
   const ref = v.str(req.body.title_search_ref, 'Title search reference', { max: 200 }) || l.title_search_ref;
@@ -206,6 +222,8 @@ router.post('/users/:id/suspend', async (req, res) => {
   if (id === req.user.id) return res.status(400).json({ error: 'You cannot suspend yourself.' });
   const u = await db.get('SELECT * FROM users WHERE id = ?', id);
   if (!u) return res.status(404).json({ error: 'User not found.' });
+  if (u.role === 'admin' && isModerator(req.user)) return res.status(403).json({ error: 'Only a super admin can change a staff account.' });
+  reasonOf(req, res);
   const suspended = v.bool(req.body.suspended) ? 1 : 0;
   await db.tx(async (q) => {
     await q.run('UPDATE users SET suspended = ? WHERE id = ?', suspended, id);
@@ -228,12 +246,141 @@ router.get('/reports', async (_req, res) => {
 router.post('/reports/:id/resolve', async (req, res) => {
   const r = await db.get('SELECT * FROM reports WHERE id = ?', Number(req.params.id) || 0);
   if (!r) return res.status(404).json({ error: 'Report not found.' });
+  const takedown = v.bool(req.body.takedown);
+  if (takedown) reasonOf(req, res);
   await db.run("UPDATE reports SET status = 'resolved' WHERE id = ?", r.id);
-  if (v.bool(req.body.takedown)) {
+  if (takedown) {
     await db.run("UPDATE listings SET status = 'rejected', reject_reason = ? WHERE id = ?", 'Removed after a fraud report.', r.listing_id);
     const l = await getListing(r.listing_id);
     await notify(l.owner_id, 'verification', 'Listing removed', `"${l.title}" was removed after a report. Contact support to appeal.`, '#/dashboard');
   }
+  res.json({ ok: true });
+});
+
+// ---------- flagged chat messages ----------
+// Reading what people wrote is sensitive: every time staff open this list, it is recorded.
+router.get('/flags', async (req, res) => {
+  const status = req.query.status === 'reviewed' ? 'reviewed' : 'open';
+  const rows = await db.all(`
+    SELECT f.id, f.phrase, f.snippet, f.status, f.created_at, f.thread_id, f.from_user, u.name AS from_name, u.email AS from_email, l.title AS listing_title
+    FROM flagged_messages f JOIN users u ON u.id = f.from_user
+    LEFT JOIN threads t ON t.id = f.thread_id LEFT JOIN listings l ON l.id = t.listing_id
+    WHERE f.status = ? ORDER BY f.id DESC LIMIT 100`, status);
+  await activity.log(req, 'viewed flagged messages', { detail: `${rows.length} ${status}` });
+  res.json({ results: rows });
+});
+
+router.post('/flags/:id/review', async (req, res) => {
+  const { changes } = await db.run("UPDATE flagged_messages SET status = 'reviewed' WHERE id = ? AND status = 'open'", Number(req.params.id) || 0);
+  if (!changes) return res.status(404).json({ error: 'Flag not found or already reviewed.' });
+  res.locals.detail = `flag #${Number(req.params.id)}`;
+  res.json({ ok: true });
+});
+
+// ---------- platform controls (super admin) ----------
+router.get('/controls', requireSuper, async (_req, res) => {
+  res.json({
+    settings: await settings.all(),
+    spec: settings.SPEC,
+    rules: await db.all("SELECT id, phrase, action, active, created_at FROM scam_rules ORDER BY phrase"),
+    open_flags: Number((await db.get("SELECT COUNT(*) AS n FROM flagged_messages WHERE status = 'open'")).n),
+  });
+});
+
+router.put('/settings', requireSuper, async (req, res) => {
+  reasonOf(req, res);
+  const key = String((req.body && req.body.key) || '');
+  const value = await settings.set(key, req.body.value, req.user.id);
+  res.locals.detail = `${key} = ${JSON.stringify(value).slice(0, 60)} · why: ${res.locals.reason.slice(0, 100)}`;
+  res.json({ ok: true, key, value });
+});
+
+router.post('/scam-rules', requireSuper, async (req, res) => {
+  const phrase = scam.norm(v.str(req.body.phrase, 'Phrase', { min: 4, max: 80, required: true }));
+  const action = v.oneOf(req.body.action || 'flag', 'Action', ['flag', 'block']);
+  if (await db.get('SELECT 1 FROM scam_rules WHERE phrase = ?', phrase)) return res.status(409).json({ error: 'That phrase is already on the list.' });
+  const id = await db.insert('INSERT INTO scam_rules (phrase, action) VALUES (?, ?)', phrase, action);
+  scam.invalidate();
+  res.locals.detail = `"${phrase}" (${action})`;
+  res.status(201).json({ id });
+});
+
+router.put('/scam-rules/:id', requireSuper, async (req, res) => {
+  const rule = await db.get('SELECT * FROM scam_rules WHERE id = ?', Number(req.params.id) || 0);
+  if (!rule) return res.status(404).json({ error: 'Rule not found.' });
+  const action = req.body.action === undefined ? rule.action : v.oneOf(req.body.action, 'Action', ['flag', 'block']);
+  const active = req.body.active === undefined ? rule.active : (v.bool(req.body.active) ? 1 : 0);
+  await db.run('UPDATE scam_rules SET action = ?, active = ? WHERE id = ?', action, active, rule.id);
+  scam.invalidate();
+  res.locals.detail = `"${rule.phrase}" → ${action}${active ? '' : ', off'}`;
+  res.json({ ok: true });
+});
+
+router.delete('/scam-rules/:id', requireSuper, async (req, res) => {
+  const rule = await db.get('SELECT * FROM scam_rules WHERE id = ?', Number(req.params.id) || 0);
+  if (!rule) return res.status(404).json({ error: 'Rule not found.' });
+  await db.run('DELETE FROM scam_rules WHERE id = ?', rule.id);
+  scam.invalidate();
+  res.locals.detail = `"${rule.phrase}"`;
+  res.json({ ok: true });
+});
+
+// ---------- team (super admin) ----------
+const STAFF_ROLES = ['super', 'moderator'];
+const supersLeft = async (exceptId) => Number((await db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND suspended = 0 AND id != ? AND (staff_role IS NULL OR staff_role != 'moderator')", exceptId)).n);
+
+router.get('/staff', requireSuper, async (_req, res) => {
+  res.json({
+    results: await db.all("SELECT id, name, email, staff_role, suspended, last_seen, created_at FROM users WHERE role = 'admin' ORDER BY created_at"),
+    mail: configured(),
+  });
+});
+
+// Invite: creates the account with a random password and emails a link to choose their own.
+router.post('/staff', requireSuper, async (req, res) => {
+  reasonOf(req, res);
+  const name = v.str(req.body.name, 'Name', { min: 2, max: 80, required: true });
+  const email = await checkEmail(req.body.email);
+  const staffRole = v.oneOf(req.body.staff_role, 'Role', STAFF_ROLES);
+  if (await db.get('SELECT 1 FROM users WHERE email = ?', email)) return res.status(409).json({ error: 'An account with this email already exists.' });
+  const token = crypto.randomBytes(32).toString('hex');
+  const id = await db.insert(
+    "INSERT INTO users (name, email, password_hash, role, staff_role, email_verified, reset_hash, reset_expires) VALUES (?, ?, ?, 'admin', ?, 1, ?, ?)",
+    name, email, bcrypt.hashSync(crypto.randomBytes(24).toString('base64url'), 10), staffRole,
+    crypto.createHash('sha256').update(token).digest('hex'), Date.now() + 3 * 24 * 3600 * 1000);
+  let emailed = false;
+  try {
+    const base = String(process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    await sendMail(email, 'You have been added to the FarmAnswer team',
+      `Hello ${name},\n\n${req.user.name} added you to the FarmAnswer admin team as ${staffRole === 'moderator' ? 'a moderator' : 'a super admin'}.\n\nChoose your password here. The link works once and expires in 3 days:\n${base}/reset/${token}\n`);
+    emailed = true;
+  } catch (e) { console.warn('[mail] staff invite failed:', e.message); }
+  res.locals.detail = `${email} as ${staffRole} · why: ${res.locals.reason.slice(0, 100)}`;
+  res.status(201).json({ id, emailed });
+});
+
+router.put('/staff/:id', requireSuper, async (req, res) => {
+  reasonOf(req, res);
+  const id = Number(req.params.id) || 0;
+  const u = await db.get("SELECT id, email, role FROM users WHERE id = ? AND role = 'admin'", id);
+  if (!u) return res.status(404).json({ error: 'Staff member not found.' });
+  if (id === req.user.id) return res.status(400).json({ error: 'You cannot change your own access.' });
+  const staffRole = v.oneOf(req.body.staff_role, 'Role', STAFF_ROLES);
+  if (staffRole === 'moderator' && !(await supersLeft(id))) return res.status(400).json({ error: 'There must be at least one other super admin.' });
+  await db.run('UPDATE users SET staff_role = ?, token_version = token_version + 1 WHERE id = ?', staffRole, id);
+  res.locals.detail = `${u.email} → ${staffRole} · why: ${res.locals.reason.slice(0, 100)}`;
+  res.json({ ok: true });
+});
+
+router.delete('/staff/:id', requireSuper, async (req, res) => {
+  reasonOf(req, res);
+  const id = Number(req.params.id) || 0;
+  const u = await db.get("SELECT id, email FROM users WHERE id = ? AND role = 'admin'", id);
+  if (!u) return res.status(404).json({ error: 'Staff member not found.' });
+  if (id === req.user.id) return res.status(400).json({ error: 'You cannot remove yourself.' });
+  if (!(await supersLeft(id))) return res.status(400).json({ error: 'There must be at least one other super admin.' });
+  await db.run('DELETE FROM users WHERE id = ?', id);
+  res.locals.detail = `${u.email} · why: ${res.locals.reason.slice(0, 100)}`;
   res.json({ ok: true });
 });
 

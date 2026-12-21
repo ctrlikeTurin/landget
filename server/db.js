@@ -151,6 +151,34 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at ${ts}
 );
 
+-- Controls an admin can change without a deploy (kill switches, limits, the site banner).
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_by INTEGER,
+  updated_at ${ts}
+);
+
+-- Phrases that mark a chat message as a likely scam. 'flag' lets it through and tells admins; 'block' stops it.
+CREATE TABLE IF NOT EXISTS scam_rules (
+  id ${id},
+  phrase TEXT NOT NULL UNIQUE,
+  action TEXT NOT NULL DEFAULT 'flag' CHECK (action IN ('flag','block')),
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at ${ts}
+);
+
+CREATE TABLE IF NOT EXISTS flagged_messages (
+  id ${id},
+  thread_id INTEGER REFERENCES threads(id) ON DELETE CASCADE,
+  from_user INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  phrase TEXT NOT NULL,
+  snippet TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewed')),
+  created_at ${ts}
+);
+CREATE INDEX IF NOT EXISTS idx_flagged_status ON flagged_messages(status);
+
 CREATE TABLE IF NOT EXISTS reports (
   id ${id},
   listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
@@ -197,6 +225,7 @@ const ADDED_COLUMNS = [
   ['listings', 'verification_level', 'INTEGER NOT NULL DEFAULT 0'],
   ['listings', 'title_search_ref', 'TEXT'],
   ['listings', 'site_visit_note', 'TEXT'],
+  ['users', 'staff_role', 'TEXT'], // admins only: null or 'super' = full access, 'moderator' = limited
   ['users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0'],
   ['users', 'verify_code_hash', 'TEXT'],
   ['users', 'verify_expires', 'DOUBLE PRECISION'], // epoch milliseconds
@@ -253,7 +282,7 @@ function pgBackend() {
       for (const [t, col, type] of ADDED_COLUMNS) await pool.query(`ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS ${col} ${type}`);
       await pool.query(BACKFILL);
       await pool.query(MARK_EXAMPLES);
-      await pool.query(['users', 'listings', 'photos', 'saves', 'threads', 'offers', 'messages', 'notifications', 'reports', 'site_checks', 'activity']
+      await pool.query(['users', 'listings', 'photos', 'saves', 'threads', 'offers', 'messages', 'notifications', 'reports', 'site_checks', 'activity', 'requests', 'settings', 'scam_rules', 'flagged_messages']
         .map((t) => `ALTER TABLE ${t} ENABLE ROW LEVEL SECURITY;`).join('\n'));
     },
     close: () => pool.end(),

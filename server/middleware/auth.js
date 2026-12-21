@@ -30,7 +30,7 @@ async function loadUser(req, _res, next) {
     try { ({ id, v: version = 0 } = jwt.verify(token, secret())); } catch { /* invalid or expired token: treat as anonymous */ }
     if (id) {
       try {
-        const u = await db.get('SELECT id, name, email, phone, role, suspended, email_verified, last_seen, token_version FROM users WHERE id = ?', id);
+        const u = await db.get('SELECT id, name, email, phone, role, staff_role, suspended, email_verified, last_seen, token_version FROM users WHERE id = ?', id);
         if (u && !u.suspended && u.token_version === version) {
           req.user = u;
           await require('../lib/activity').seen(req, u);
@@ -52,6 +52,13 @@ const requireRole = (...roles) => (req, res, next) => {
   next();
 };
 
+// Settings, scam rules and staff accounts are for super admins only. A moderator can review, but not reconfigure or remove.
+const requireSuper = (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: 'Please log in.' });
+  if (req.user.role !== 'admin' || req.user.staff_role === 'moderator') return res.status(403).json({ error: 'Only a super admin can do this.' });
+  next();
+};
+
 // Sellers must prove their email before publishing anything. Admins are set up by the operator.
 function requireVerifiedEmail(req, res, next) {
   // Without a mail provider nobody could ever receive a code, so don't lock sellers out. Tests use the in-memory outbox.
@@ -62,4 +69,4 @@ function requireVerifiedEmail(req, res, next) {
   next();
 }
 
-module.exports = { COOKIE, issue, loadUser, requireAuth, requireRole, requireVerifiedEmail };
+module.exports = { COOKIE, issue, loadUser, requireAuth, requireRole, requireSuper, requireVerifiedEmail };

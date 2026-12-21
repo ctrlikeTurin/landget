@@ -9,6 +9,7 @@ const { checkEmail } = require('../lib/email');
 const { configured, sendMail } = require('../lib/mail');
 const { sendCode, confirmCode, secondsUntilResend } = require('../lib/verification');
 const google = require('../lib/google');
+const settings = require('../lib/settings');
 
 const router = express.Router();
 
@@ -21,6 +22,7 @@ const loginLimiter = rateLimit({
 });
 
 const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role,
+  ...(u.role === 'admin' ? { staff_role: u.staff_role === 'moderator' ? 'moderator' : 'super' } : {}),
   // Reported as verified when no mail provider is set up, because nobody could receive a code.
   email_verified: !!u.email_verified || (process.env.NODE_ENV !== 'test' && !configured()) });
 
@@ -46,6 +48,7 @@ router.post('/register', loginLimiter, async (req, res) => {
   if (await db.get('SELECT 1 FROM users WHERE email = ?', email)) {
     return res.status(409).json({ error: 'An account with this email already exists.' });
   }
+  if (!(await settings.get('signups_open'))) return res.status(503).json({ error: 'New sign-ups are paused for a short while. Please try again later.' });
   const hash = bcrypt.hashSync(password, 10);
   const id = await db.insert('INSERT INTO users (name, email, phone, password_hash, role) VALUES (?, ?, ?, ?, ?)', name, email, phone, hash, role);
   const user = await db.get('SELECT * FROM users WHERE id = ?', id);
@@ -84,6 +87,7 @@ router.post('/google', loginLimiter, async (req, res) => {
   } else {
     const role = req.body && req.body.role;
     if (!['lender', 'customer'].includes(role)) return res.json({ needs_role: true });
+    if (!(await settings.get('signups_open'))) return res.status(503).json({ error: 'New sign-ups are paused for a short while. Please try again later.' });
     const name = g.name.slice(0, 80).padEnd(2, ' ');
     const id = await db.insert('INSERT INTO users (name, email, phone, password_hash, role, email_verified) VALUES (?, ?, ?, ?, ?, 1)',
       name, g.email, null, bcrypt.hashSync(crypto.randomBytes(24).toString('base64url'), 10), role);

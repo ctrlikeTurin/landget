@@ -7,6 +7,7 @@ const { parseQuery, search, haversineKm } = require('../lib/search');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
 const { checkEmail } = require('../lib/email');
+const settings = require('../lib/settings');
 
 const router = express.Router();
 
@@ -140,8 +141,9 @@ async function attachFiles(q, listingId, files) {
 
 // ---- Public ----
 
-router.get('/meta', (_req, res) => {
+router.get('/meta', async (_req, res) => {
   res.json({
+    banner: await settings.get('banner'),
     land_types: v.LAND_TYPES, listing_types: v.LISTING_TYPES, size_units: Object.keys(v.SIZE_UNITS),
     price_units: v.PRICE_UNITS, duration_units: v.DURATION_UNITS, currencies: v.CURRENCIES,
     google_client_id: process.env.GOOGLE_CLIENT_ID || null,
@@ -189,6 +191,9 @@ router.post('/', requireRole('lender'), requireVerifiedEmail, handleListingUploa
   const files = req.files || {};
   const data = v.listingInput(req.body);
   if (data.contact_email) await checkEmail(data.contact_email, { name: 'Contact email' });
+  const cap = await settings.get('max_active_listings');
+  const owned = await db.get("SELECT COUNT(*) AS n FROM listings WHERE owner_id = ? AND status != 'rejected'", req.user.id);
+  if (Number(owned.n) >= cap) throw new v.ValidationError(`You can have up to ${cap} listings. Remove or finish one before adding another.`);
   const submit = v.bool(req.body.submit);
   if (submit && (!files.deed || !files.id_doc)) {
     throw new v.ValidationError('Upload both the title deed and your national ID or passport before submitting for verification, or save as a draft.');
