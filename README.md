@@ -148,3 +148,15 @@ FarmAnswer connects people; it does not process payments or guarantee titles. Us
 1. In Google Cloud Console, create a project, then **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**.
 2. Under **Authorized JavaScript origins** add every address people use to open the site (for example `https://farm-answer.pages.dev` and your Render address). No redirect URI is needed.
 3. Set `GOOGLE_CLIENT_ID` to the client ID and redeploy. The button appears on the log in and sign up pages. Admin accounts can't use it.
+
+## Putting the site on your own domain (.com)
+
+The code is ready for it: canonical links, the sitemap, `llms.txt` and emails all take the public address from `APP_URL`. What has to be done in your accounts:
+
+1. **Buy the domain** at a registrar (Cloudflare Registrar is cheapest and the DNS is already there). `farmanswer.com` is taken by someone else, so check `farm-answer.com`, `farmanswer.co.ke` or similar.
+2. **Cloudflare Pages → farm-answer → Custom domains → Add** the new domain (and `www`). Cloudflare creates the DNS records.
+3. **Redirect `www` to the bare domain** (Cloudflare → Rules → Redirect Rules), so there is one main address.
+4. **Render → Environment**: put the new address first in `APP_URL`, e.g. `https://yourdomain.com,https://farm-answer.pages.dev`. Optionally set `CONTACT_EMAIL` to a public support address (it appears on the Contact page and in `/.well-known/security.txt`).
+5. **Google Cloud → Credentials → your OAuth client**: add `https://yourdomain.com` under Authorised JavaScript origins, otherwise "Continue with Google" fails on the new domain. Also update the home page, privacy and terms links on the Branding page.
+6. **Brevo → Senders & domains**: add the domain and its DNS records (SPF/DKIM) so emails stop landing in spam, then set `MAIL_FROM` to e.g. `hello@yourdomain.com`.
+7. **Google Search Console**: add the domain and submit `https://yourdomain.com/sitemap.xml`.

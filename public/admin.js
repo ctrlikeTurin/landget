@@ -321,7 +321,7 @@ window.FarmAnswerAdmin = (ctx) => {
           <div class="row"><button class="btn primary" type="button" data-act="approve">Approve</button><button class="btn danger" type="button" data-act="reject">Reject</button></div>
         </div>
         <div class="review">
-          <div><h3>Listing</h3>${l.photos[0] ? `<img class="review-photo" src="${esc(l.photos[0].url)}" alt="">` : '<p class="muted">No photos</p>'}<p class="small pre">${esc(String(l.description || '').slice(0, 400))}</p></div>
+          <div><h3>Listing</h3>${l.photos[0] ? `<figure class="fig"><img class="review-photo" src="${esc(l.photos[0].url)}" alt="Photo of ${esc(l.title)}"><figcaption>${esc(sizeText(l))} in ${esc(place(l))}</figcaption></figure>` : '<p class="muted">No photos</p>'}<p class="small pre">${esc(String(l.description || '').slice(0, 400))}</p></div>
           ${doc('Title deed', l.deed_url)}
           ${doc('Owner ID', l.id_url)}
         </div>
@@ -472,7 +472,7 @@ window.FarmAnswerAdmin = (ctx) => {
         id: k,
         cells: [esc(c.spec[k].label), valueText(k), '<button class="btn small" type="button" data-set>Change</button>'],
       })))}
-      <h2 class="h3" style="margin-top:28px">Scam phrases</h2>
+      <h2 class="h3" style="margin-top:var(--sp-7)">Scam phrases</h2>
       <p class="small muted">Plain phrases, not case sensitive. <strong>Flag</strong> lets the message through and lists it for review. <strong>Block</strong> stops it being sent.</p>
       <form id="ruleForm" class="afilters">
         <div class="field"><label for="r_phrase">New phrase</label><input id="r_phrase" name="phrase" minlength="4" maxlength="80" required autocomplete="off"></div>
@@ -545,7 +545,7 @@ window.FarmAnswerAdmin = (ctx) => {
     if (!alive()) return;
     const access = (u) => (u.staff_role === 'moderator' ? 'Moderator' : 'Super admin');
     el.innerHTML = `
-      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:var(--sp-3)">
         <p class="small muted" style="margin:0;max-width:60ch"><strong>Super admins</strong> can do everything. <strong>Moderators</strong> review listings, reports and flagged chats and can suspend sellers and buyers, but cannot remove accounts, change platform controls or manage the team.</p>
         <button class="btn primary" type="button" data-invite>Invite staff</button>
       </div>

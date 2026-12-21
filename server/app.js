@@ -96,6 +96,10 @@ app.use(express.static(path.join(__dirname, '..', 'public'), {
 // Real URLs for the single-page app, plus what search engines ask for.
 const pages = require('./lib/pages');
 app.get('/robots.txt', pages.robots);
+app.get('/llms.txt', pages.llms(false));
+app.get('/llms-full.txt', pages.llms(true));
+app.get('/manifest.webmanifest', pages.manifest);
+app.get('/.well-known/security.txt', pages.securityTxt);
 app.get('/sitemap.xml', pages.sitemap);
 app.get('/{*splat}', pages.servePage);
 

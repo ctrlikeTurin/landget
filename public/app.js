@@ -67,7 +67,10 @@
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
   };
   const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">Owner on site</span>';
-  const coverImg = (l, cls = '') => (l.cover ? `<img src="${esc(l.cover)}" alt="" loading="lazy" decoding="async" width="400" height="300" class="${cls}">` : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
+  // Every listing photo is shown as a figure with a caption that says what the photo shows.
+  const capText = (l) => `${sizeText(l)} of ${String(t(l.land_type)).toLowerCase()} land in ${l.town || l.region || l.country || 'Kenya'}`;
+  const photoFig = (src, l, { cls = '', caption = capText(l), size = '' } = {}) => `<figure class="fig ${cls}"><img src="${esc(src)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" ${size}><figcaption>${esc(caption)}</figcaption></figure>`;
+  const coverImg = (l, cls = '', cap = true) => (l.cover ? (cap ? photoFig(l.cover, l, { size: 'width="400" height="300"' }) : `<img src="${esc(l.cover)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" width="400" height="300" class="${cls}">`) : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
   const loading = () => `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
   const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><h1 class="empty-title">${esc(title)}</h1>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
   const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -216,7 +219,7 @@
     [/^#\/saved$/, viewSaved, 'any'],
     [/^#\/notifications$/, viewNotifications, 'any'],
     [/^#\/admin$/, viewAdmin, 'admin'],
-    [/^#\/(about|terms|privacy)$/, (m) => viewPage(m[1])],
+    [/^#\/(about|terms|privacy|contact)$/, (m) => viewPage(m[1])],
   ];
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
@@ -293,7 +296,7 @@
                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><span class="search-label">${esc(t('search'))}</span>
               </button>
             </form>
-            <div class="row" style="margin-top:8px">
+            <div class="row" style="margin-top:var(--sp-2)">
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
               <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">${icon('pin', 16)} ${esc(t('near_me'))}</button>
               <button class="btn small" type="button" id="clearBtn">${esc(t('clear'))}</button>
@@ -407,7 +410,7 @@
       for (const l of data.results) {
         if (l.lat == null) continue;
         const mk = L.marker([l.lat, l.lng], { icon: priceIcon(l), title: `${l.title}, ${priceText(l)}`, keyboard: true });
-        mk.bindPopup(`<a class="popup-card" href="#/listing/${l.id}">${l.cover ? `<img src="${esc(l.cover)}" alt="">` : ''}<strong>${esc(l.title)}</strong><br>${esc(priceText(l))}<br><span class="muted">${esc(sizeText(l))} · ${esc(place(l))}</span></a>`);
+        mk.bindPopup(`<a class="popup-card" href="#/listing/${l.id}">${l.cover ? photoFig(l.cover, l, { cls: 'pop' }) : ''}<strong>${esc(l.title)}</strong><br>${esc(priceText(l))}<br><span class="muted">${esc(sizeText(l))} · ${esc(place(l))}</span></a>`);
         mk.on('click', () => setActive(l.id));
         cluster.addLayer(mk);
         markers.set(l.id, [mk, l]);
@@ -492,11 +495,11 @@
         <div class="detail">
           <div>
             <div class="gallery">
-              ${l.photos.length ? `<img class="main" id="mainPhoto" src="${esc(l.photos[0].url)}" alt="Photo 1 of ${esc(l.title)}">` : '<div class="main skeleton" style="animation:none"></div>'}
-              ${l.photos.length > 1 ? `<div class="thumbs">${l.photos.map((p, i) => `<button type="button" data-src="${esc(p.url)}" data-i="${i + 1}" aria-current="${i === 0}" aria-label="Show photo ${i + 1}"><img src="${esc(p.url)}" alt=""></button>`).join('')}</div>` : ''}
+              ${l.photos.length ? `<figure class="fig gallery-main"><img class="main" id="mainPhoto" src="${esc(l.photos[0].url)}" alt="Photo 1 of ${esc(l.title)}"><figcaption id="mainCap">Photo 1 of ${l.photos.length}: ${esc(capText(l))}</figcaption></figure>` : '<div class="main skeleton" style="animation:none"></div>'}
+              ${l.photos.length > 1 ? `<div class="thumbs">${l.photos.map((p, i) => `<button type="button" data-src="${esc(p.url)}" data-i="${i + 1}" aria-current="${i === 0}" aria-label="Show photo ${i + 1}" title="Photo ${i + 1} of ${l.photos.length}"><img src="${esc(p.url)}" alt="Thumbnail of photo ${i + 1}"></button>`).join('')}</div>` : ''}
             </div>
-            <div class="row" style="margin-top:16px">${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''} ${typePills(l)} <span class="pill">${esc(t(l.land_type))}</span></div>
-            <h1 style="margin-top:8px">${esc(l.title)}</h1>
+            <div class="row" style="margin-top:var(--sp-4)">${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''} ${typePills(l)} <span class="pill">${esc(t(l.land_type))}</span></div>
+            <h1 style="margin-top:var(--sp-2)">${esc(l.title)}</h1>
             <p class="muted">${esc(place(l))}</p>
             <div class="facts">
               <div class="fact"><div class="k">Size</div><div class="v">${esc(sizeText(l))}</div></div>
@@ -508,9 +511,9 @@
             <h2>${esc(t('description'))}</h2>
             <p style="white-space:pre-wrap">${esc(l.description) || '<span class="muted">No description.</span>'}</p>
             ${l.permitted_uses.length ? `<h2>${esc(t('permitted'))}</h2><div class="tags">${l.permitted_uses.map((x) => `<span class="tag">✓ ${esc(x)}</span>`).join('')}</div>` : ''}
-            ${l.prohibited_uses.length ? `<h2 style="margin-top:16px">${esc(t('prohibited'))}</h2><div class="tags">${l.prohibited_uses.map((x) => `<span class="tag no">✕ ${esc(x)}</span>`).join('')}</div>` : ''}
-            ${l.uses_notes ? `<p class="muted small" style="margin-top:8px">${esc(l.uses_notes)}</p>` : ''}
-            ${featureRows.length ? `<h2 style="margin-top:16px">${esc(t('features'))}</h2><div class="facts">${featureRows.map(([k, v]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>` : ''}
+            ${l.prohibited_uses.length ? `<h2 style="margin-top:var(--sp-4)">${esc(t('prohibited'))}</h2><div class="tags">${l.prohibited_uses.map((x) => `<span class="tag no">✕ ${esc(x)}</span>`).join('')}</div>` : ''}
+            ${l.uses_notes ? `<p class="muted small" style="margin-top:var(--sp-2)">${esc(l.uses_notes)}</p>` : ''}
+            ${featureRows.length ? `<h2 style="margin-top:var(--sp-4)">${esc(t('features'))}</h2><div class="facts">${featureRows.map(([k, v]) => `<div class="fact"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>` : ''}
             ${l.lat != null ? `<h2>Location</h2><div id="detailMap" class="detail-map"></div>` : ''}
           </div>
           <aside class="sticky">
@@ -519,22 +522,22 @@
               ${l.negotiable ? `<p class="muted small" style="margin:0">${esc(t('negotiable'))}</p>` : ''}
               <p class="small">Listed by <strong>${esc(l.owner.name)}</strong></p>
               ${canNegotiate ? `
-                <button class="btn primary" id="reqBtn" type="button" style="width:100%;margin-top:12px">${esc(t('send_request'))}</button>
+                <button class="btn primary" id="reqBtn" type="button" style="width:100%;margin-top:var(--sp-3)">${esc(t('send_request'))}</button>
                 <div class="row" style="margin:12px 0">
                   <button class="btn" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
                   <button class="btn" id="msgBtn" type="button">${esc(t('message_owner'))}</button>
                 </div>` : ''}
               ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${icon('heart', 16)} <span>${esc(t(l.saved ? 'unsave' : 'save'))}</span></button>` : ''}
               ${l.is_owner ? `<a class="btn" href="#/edit/${l.id}">${esc(t('edit'))}</a>` : ''}
-              <h3 style="margin-top:16px">${esc(t('contacts'))}</h3>
-              ${l.contacts ? `<ul class="small" style="padding-left:18px;margin:0">
+              <h3 style="margin-top:var(--sp-4)">${esc(t('contacts'))}</h3>
+              ${l.contacts ? `<ul class="small" style="padding-left:var(--sp-5);margin:0">
                   ${l.contacts.phone ? `<li>Phone: <a href="tel:${esc(l.contacts.phone)}">${esc(l.contacts.phone)}</a></li>` : ''}
                   ${l.contacts.whatsapp ? `<li>WhatsApp: <a href="https://wa.me/${esc(l.contacts.whatsapp.replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(l.contacts.whatsapp)}</a></li>` : ''}
                   ${l.contacts.email ? `<li>Email: <a href="mailto:${esc(l.contacts.email)}">${esc(l.contacts.email)}</a></li>` : ''}
                 </ul>` : `<p class="small"><a href="#/login">${esc(t('login_for_contacts'))}</a></p>`}
               ${l.deed_url ? `<p><a class="btn small" href="${esc(l.deed_url)}" target="_blank" rel="noopener">${esc(t('view_deed'))}</a></p>` : ''}
               ${l.id_url ? `<p class="small muted">Your ID: <a href="${esc(l.id_url)}" target="_blank" rel="noopener">view</a> (only you and admins can see this)</p>` : ''}
-              <p class="notice" style="margin-top:12px">${esc(t('disclaimer'))}</p>
+              <p class="notice" style="margin-top:var(--sp-3)">${esc(t('disclaimer'))}</p>
               ${u && !l.is_owner ? `<button class="btn small danger" id="reportBtn" type="button">⚑ ${esc(t('report'))}</button>` : ''}
             </div>
           </aside>
@@ -542,7 +545,7 @@
       </div>`;
 
     $$('.thumbs button').forEach((b) => b.addEventListener('click', () => {
-      $('#mainPhoto').src = b.dataset.src; $('#mainPhoto').alt = `Photo ${b.dataset.i} of ${l.title}`;
+      $('#mainPhoto').src = b.dataset.src; $('#mainPhoto').alt = `Photo ${b.dataset.i} of ${l.title}`; $('#mainCap').textContent = `Photo ${b.dataset.i} of ${l.photos.length}: ${capText(l)}`;
       $$('.thumbs button').forEach((x) => x.setAttribute('aria-current', x === b));
     }));
     if (l.lat != null) {
@@ -931,12 +934,12 @@
         <div class="mine lrows">
           ${results.length ? results.map((l) => `
             <div class="lrow" data-id="${l.id}">
-              ${l.photos[0] ? `<img src="${esc(l.photos[0].url)}" alt="">` : '<div class="noimg" aria-hidden="true"></div>'}
+              ${l.photos[0] ? photoFig(l.photos[0].url, l) : '<div class="noimg" aria-hidden="true"></div>'}
               <div class="lmain">
                 <div class="ltitle"><a href="#/listing/${l.id}">${esc(l.title)}</a></div>
                 <div class="lmeta">${esc(priceText(l))} · ${esc(sizeText(l))} · ${esc(place(l))}</div>
-                <div class="row" style="gap:6px;margin-top:6px">${l.example && l.status === 'verified' ? '' : statusPill(l.status)} ${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''}${l.duplicate_deed ? '<span class="pill rejected">Duplicate deed number</span>' : ''}</div>
-                ${l.reject_reason ? `<div class="small error" style="margin-top:6px">Rejected: ${esc(l.reject_reason)}</div>` : ''}
+                <div class="row" style="gap:var(--sp-2);margin-top:var(--sp-2)">${l.example && l.status === 'verified' ? '' : statusPill(l.status)} ${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''}${l.duplicate_deed ? '<span class="pill rejected">Duplicate deed number</span>' : ''}</div>
+                ${l.reject_reason ? `<div class="small error" style="margin-top:var(--sp-2)">Rejected: ${esc(l.reject_reason)}</div>` : ''}
               </div>
               <ul class="lstats" aria-label="Activity"><li><b>${l.views}</b> ${esc(t('views'))}</li><li><b>${l.saves}</b> ${esc(t('saves'))}</li><li><b>${l.inquiries}</b> ${esc(t('inquiries'))}</li></ul>
               <div class="lactions">
@@ -975,7 +978,7 @@
     const checks = (name, list, cur = []) => {
       const extras = cur.filter((x) => !list.includes(x));
       return `<div class="checks">${list.map((x) => `<label><input type="checkbox" name="${name}" value="${esc(x)}" ${cur.includes(x) ? 'checked' : ''}> ${esc(x)}</label>`).join('')}</div>
-        <div class="field" style="margin-top:8px"><label for="i_${name}_other" class="small">Other (comma-separated)</label><input id="i_${name}_other" name="${name}_other" value="${esc(extras.join(', '))}"></div>`;
+        <div class="field" style="margin-top:var(--sp-2)"><label for="i_${name}_other" class="small">Other (comma-separated)</label><input id="i_${name}_other" name="${name}_other" value="${esc(extras.join(', '))}"></div>`;
     };
     const f = (l && l.features) || {};
     const u = state.user;
@@ -1005,7 +1008,7 @@
               <div class="field"><label for="i_price_unit">Per</label>${sel('price_unit', meta.price_units, l ? l.price_unit : 'year')}</div>
             </div>
             <label class="checks"><input type="checkbox" name="negotiable" value="true" ${!l || l.negotiable ? 'checked' : ''}> ${esc(t('negotiable'))}</label>
-            <div class="grid3" style="margin-top:12px">
+            <div class="grid3" style="margin-top:var(--sp-3)">
               <div class="field"><label for="i_duration_min">Min. duration</label><input id="i_duration_min" name="duration_min" type="number" min="0" inputmode="numeric" value="${val('duration_min')}"></div>
               <div class="field"><label for="i_duration_max">Max. duration</label><input id="i_duration_max" name="duration_max" type="number" min="0" inputmode="numeric" value="${val('duration_max')}"></div>
               <div class="field"><label for="i_duration_unit">Duration unit</label>${sel('duration_unit', meta.duration_units, l ? l.duration_unit || 'years' : 'years', (x) => x)}</div>
@@ -1055,8 +1058,8 @@
           </fieldset>
 
           <fieldset><legend>Photos</legend>
-            ${l && l.photos.length ? `<div class="photo-strip" id="photoStrip">${l.photos.map((p) => `<figure><img src="${esc(p.url)}" alt=""><button type="button" data-photo="${p.id}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>` : ''}
-            <div class="field" style="margin-top:8px"><label for="i_photos">Add photos</label><input id="i_photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">JPG, PNG or WebP, up to 5MB each, max 10.</span></div>
+            ${l && l.photos.length ? `<div class="photo-strip" id="photoStrip">${l.photos.map((p, i) => `<figure><img src="${esc(p.url)}" alt="Photo ${i + 1} of ${esc(l.title)}"><figcaption>Photo ${i + 1} of ${l.photos.length}</figcaption><button type="button" data-photo="${p.id}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>` : ''}
+            <div class="field" style="margin-top:var(--sp-2)"><label for="i_photos">Add photos</label><input id="i_photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">JPG, PNG or WebP, up to 5MB each, max 10.</span></div>
           </fieldset>
 
           <fieldset><legend>Verification documents (private)</legend>
@@ -1295,7 +1298,7 @@
         ${accepted ? `<div class="offer-box ok"><strong>Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. FarmAnswer does not handle payments.</div>` : ''}
         ${open ? `<div class="offer-box">
             <div><strong>Open offer:</strong> ${esc(d.listing.currency)} ${num(open.price)}${open.duration ? ` · ${esc(open.duration)}` : ''} <span class="muted small">from ${esc(open.from_user === me ? 'you' : name[open.from_user])}</span></div>
-            ${open.from_user !== me ? `<div class="row" style="margin-top:8px">
+            ${open.from_user !== me ? `<div class="row" style="margin-top:var(--sp-2)">
               <button class="btn small primary" data-respond="accept">${esc(t('accept'))}</button>
               <button class="btn small" data-respond="counter">${esc(t('counter'))}</button>
               <button class="btn small danger" data-respond="decline">${esc(t('decline'))}</button></div>` : '<div class="small muted">Waiting for a response.</div>'}
@@ -1392,7 +1395,14 @@
       <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site. Activity records are deleted after 90 days; the record of what administrators did on accounts and settings is kept for a year.</p>`],
   };
   function viewPage(kind) {
-    const [title, body] = PAGES[kind];
+    const mail = state.meta && state.meta.contact_email;
+    const contact = ['Contact', `
+      <p>Questions about the site, a problem with your account, or something that looks wrong? ${mail ? `Write to <a href="mailto:${esc(mail)}">${esc(mail)}</a>.` : 'Message the owner from their listing page, or report the listing.'}</p>
+      <h2>Reporting a listing</h2>
+      <p>If a listing looks fraudulent or misleading, log in and use the report button on its page. An administrator reviews every report.</p>
+      <h2>Staying safe</h2>
+      <p>Visit the land in person, run your own title search and never pay anyone before you have seen the land and a lawyer has read the agreement. FarmAnswer takes no payments and will never ask you for money.</p>`];
+    const [title, body] = kind === 'contact' ? contact : PAGES[kind];
     main.innerHTML = `<div class="page prose"><h1>${esc(title)}</h1>${body}</div>`;
   }
 
@@ -1411,7 +1421,7 @@
   const chatLog = $('#chatLog');
   function chatCards(list) {
     if (!list || !list.length) return '';
-    return `<div class="chat-cards">${list.map((l) => `<a class="chat-card" href="#/listing/${l.id}">${coverImg(l)}<div><strong>${esc(l.title)}</strong><br>${esc(priceText(l))} · ${esc(sizeText(l))}<br><span class="muted">${esc(place(l))}</span></div></a>`).join('')}</div>`;
+    return `<div class="chat-cards">${list.map((l) => `<a class="chat-card" href="#/listing/${l.id}">${coverImg(l, '', false)}<div><strong>${esc(l.title)}</strong><br>${esc(priceText(l))} · ${esc(sizeText(l))}<br><span class="muted">${esc(place(l))}</span></div></a>`).join('')}</div>`;
   }
   function renderChat() {
     const h = chat.history;

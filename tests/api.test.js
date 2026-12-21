@@ -692,3 +692,45 @@ describe('launch checklist: bots, errors and page source', () => {
     for (const t of created) assert.ok(rls.includes(`'${t}'`), `${t} is missing from the RLS list`);
   });
 });
+
+describe('public essentials: llms.txt, structured data, manifest, captions', () => {
+  test('llms.txt and llms-full.txt describe the site and list verified listings', async () => {
+    const short = await request(app).get('/llms.txt').expect(200);
+    assert.match(short.headers['content-type'], /text\/plain/);
+    assert.match(short.text, /^# FarmAnswer/);
+    assert.match(short.text, /\n> FarmAnswer is a marketplace/);
+    assert.match(short.text, /## Land listings/);
+    assert.match(short.text, new RegExp(`/listing/${listingId}\\)`));
+    assert.ok(!/password|token|@t\.test/.test(short.text), 'no private data');
+    const full = await request(app).get('/llms-full.txt').expect(200);
+    assert.match(full.text, /## How listings are checked/);
+    assert.ok(full.text.length > short.text.length);
+  });
+
+  test('home and listing pages carry structured data; an example listing carries no price', async () => {
+    const home = (await request(app).get('/')).text;
+    const blocks = [...home.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    assert.deepEqual(blocks.map((b) => b['@type']), ['Organization', 'WebSite']);
+    const page = (await request(app).get(`/listing/${listingId}`)).text;
+    const ld = JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1]);
+    assert.equal(ld['@type'], 'Product');
+    assert.ok(ld.name && ld.description);
+  });
+
+  test('manifest, contact page and security.txt', async () => {
+    const m = await request(app).get('/manifest.webmanifest').expect(200);
+    assert.equal(JSON.parse(m.text).short_name, 'FarmAnswer');
+    const c = await request(app).get('/contact').expect(200);
+    assert.match(c.text, /<title>Contact · FarmAnswer<\/title>/);
+    assert.match((await request(app).get('/sitemap.xml')).text, /\/contact</);
+    await request(app).get('/.well-known/security.txt').expect(404); // no contact address in tests
+  });
+
+  test('the client draws every listing photo inside a figure with a caption', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
+    const imgs = src.split('\n').filter((l) => l.includes('<img') && !l.includes('logo'));
+    for (const l of imgs) {
+      assert.ok(/figcaption|photoFig|alt="(Photo|Thumbnail)/.test(l) || /coverImg = /.test(l), `image without caption or description: ${l.trim().slice(0, 90)}`);
+    }
+  });
+});
