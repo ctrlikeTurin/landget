@@ -860,34 +860,40 @@
   async function viewDashboard() {
     const { results } = await api('/listings/mine');
     const totals = results.reduce((a, l) => ({ v: a.v + l.views, s: a.s + l.saves, i: a.i + l.inquiries }), { v: 0, s: 0, i: 0 });
+    const live = results.filter((l) => l.status === 'verified').length;
+    const todo = results.filter((l) => ['draft', 'rejected'].includes(l.status)).length;
+    const stat = (n, label) => `<div><dt>${esc(label)}</dt><dd>${n}</dd></div>`;
     main.innerHTML = `
       <div class="page">
-        <div class="row" style="justify-content:space-between"><h1>${esc(t('dashboard'))}</h1><a class="btn primary" href="#/new">${esc(t('new_listing'))}</a></div>
-        <div class="grid3" style="margin-bottom:16px">
-          <div class="card pad"><div class="muted small">Total ${esc(t('views'))}</div><div class="big-price">${totals.v}</div></div>
-          <div class="card pad"><div class="muted small">Total ${esc(t('saves'))}</div><div class="big-price">${totals.s}</div></div>
-          <div class="card pad"><div class="muted small">Total ${esc(t('inquiries'))}</div><div class="big-price">${totals.i}</div></div>
+        <div class="page-head">
+          <div><h1>${esc(t('dashboard'))}</h1><p class="sub">${results.length ? `${results.length} listing${results.length === 1 ? '' : 's'}, ${live} live` : 'Nothing listed yet'}</p></div>
+          <a class="btn primary" href="#/new">${esc(t('new_listing'))}</a>
         </div>
-        <div class="mine">
+        ${todo ? `<p class="notice" role="status"><strong>${todo} listing${todo === 1 ? ' needs' : 's need'} your attention.</strong> Submit drafts for verification, or fix the ones that were rejected.</p>` : ''}
+        <dl class="summary">${stat(totals.v, t('views'))}${stat(totals.s, t('saves'))}${stat(totals.i, t('inquiries'))}</dl>
+        <div class="mine lrows">
           ${results.length ? results.map((l) => `
-            <div class="card mine-item" data-id="${l.id}">
-              ${l.photos[0] ? `<img src="${esc(l.photos[0].url)}" alt="">` : '<div class="noimg"></div>'}
-              <div>
-                <div class="row" style="gap:6px">${statusPill(l.status)} ${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''}${l.duplicate_deed ? '<span class="pill rejected">Duplicate deed number</span>' : ''}</div>
-                <h3 style="margin:4px 0"><a href="#/listing/${l.id}">${esc(l.title)}</a></h3>
-                <div class="small">${esc(priceText(l))} · ${esc(sizeText(l))}</div>
-                ${l.reject_reason ? `<div class="small error">Rejected: ${esc(l.reject_reason)}</div>` : ''}
-                <div class="stats"><span>${l.views} ${esc(t('views'))}</span><span>${l.saves} ${esc(t('saves'))}</span><span>${l.inquiries} ${esc(t('inquiries'))}</span></div>
+            <div class="lrow" data-id="${l.id}">
+              ${l.photos[0] ? `<img src="${esc(l.photos[0].url)}" alt="">` : '<div class="noimg" aria-hidden="true"></div>'}
+              <div class="lmain">
+                <div class="ltitle"><a href="#/listing/${l.id}">${esc(l.title)}</a></div>
+                <div class="lmeta">${esc(priceText(l))} · ${esc(sizeText(l))} · ${esc(place(l))}</div>
+                <div class="row" style="gap:6px;margin-top:6px">${l.example && l.status === 'verified' ? '' : statusPill(l.status)} ${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''}${l.duplicate_deed ? '<span class="pill rejected">Duplicate deed number</span>' : ''}</div>
+                ${l.reject_reason ? `<div class="small error" style="margin-top:6px">Rejected: ${esc(l.reject_reason)}</div>` : ''}
               </div>
-              <div class="row actions">
-                <a class="btn small" href="#/edit/${l.id}">${esc(t('edit'))}</a>
+              <ul class="lstats" aria-label="Activity"><li><b>${l.views}</b> ${esc(t('views'))}</li><li><b>${l.saves}</b> ${esc(t('saves'))}</li><li><b>${l.inquiries}</b> ${esc(t('inquiries'))}</li></ul>
+              <div class="lactions">
                 ${['draft', 'rejected'].includes(l.status) ? `<button class="btn small primary" data-act="submit">${esc(t('submit_review'))}</button>` : ''}
-                ${l.lat != null ? `<button class="btn small" data-act="site">${icon('pin', 16)} ${l.site_check && l.site_check.passed ? 'Redo on-site check' : 'On-site check'}</button>` : ''}
                 ${l.status === 'verified' ? `<button class="btn small" data-act="pause">${esc(t('pause'))}</button>` : ''}
-                ${l.status === 'paused' ? `<button class="btn small" data-act="resume">${esc(t('resume'))}</button>` : ''}
-                <button class="btn small danger" data-act="delete">${esc(t('delete'))}</button>
+                ${l.status === 'paused' ? `<button class="btn small primary" data-act="resume">${esc(t('resume'))}</button>` : ''}
+                <a class="btn small" href="#/edit/${l.id}">${esc(t('edit'))}</a>
+                <details class="more"><summary class="btn small" aria-label="More actions">More</summary>
+                  <div class="more-menu">
+                    ${l.lat != null ? `<button class="linklike" data-act="site">${l.site_check && l.site_check.passed ? 'Redo on-site check' : 'On-site check'}</button>` : ''}
+                    <button class="linklike danger" data-act="delete">${esc(t('delete'))}</button>
+                  </div></details>
               </div>
-            </div>`).join('') : `<div class="card">${empty(t('empty_mine'), 'Create your first listing to reach customers.')}</div>`}
+            </div>`).join('') : `<div class="blank"><h2>List your first piece of land</h2><p>Add the details, photos and title deed. We check each listing before it goes live.</p><a class="btn primary" href="#/new">${esc(t('new_listing'))}</a></div>`}
         </div>
       </div>`;
     $('.mine').addEventListener('click', async (e) => {
@@ -1126,19 +1132,24 @@
     const threadId = m[1] ? Number(m[1]) : null;
     const { results } = await api('/messages/threads');
     const me = state.user;
+    const shortDate = (x) => { if (!x) return ''; const d = new Date(String(x).replace(' ', 'T') + 'Z'); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); };
     main.innerHTML = `
       <div class="page">
-        <h1>${esc(t('inbox'))}</h1>
-        <p class="notice small">${esc(t('disclaimer'))}</p>
-        <div class="inbox ${threadId ? 'has-thread' : ''}" style="margin-top:12px">
-          <div class="thread-list">${results.length ? results.map((th) => `
-            <a href="#/inbox/${th.id}" class="card thread-link ${th.id === threadId ? 'active' : ''}">
-              <strong>${esc(th.listing_title)}</strong>
-              <div class="small">${esc(me.id === th.customer_id ? th.lender_name : th.customer_name)}${th.offer_status ? ` · <span class="pill">${esc(th.offer_status)}</span>` : ''}</div>
-              <div class="small muted" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(th.last_message || '')}</div>
-            </a>`).join('') : `<div class="card">${empty(t('empty_inbox'), me.role === 'customer' ? 'Open a listing and make an offer or message the owner.' : 'Offers from customers will appear here.')}</div>`}
-          </div>
-          <div id="threadPane">${threadId ? loading() : `<div class="card">${empty('Select a conversation')}</div>`}</div>
+        <div class="page-head"><div><h1>${esc(t('inbox'))}</h1><p class="sub">${esc(t('disclaimer'))}</p></div></div>
+        <div class="inbox ${threadId ? 'has-thread' : ''}">
+          <nav class="thread-list" aria-label="Conversations">${results.length ? results.map((th) => {
+            const other = me.id === th.customer_id ? th.lender_name : th.customer_name;
+            return `
+            <a href="#/inbox/${th.id}" class="thread-link ${th.id === threadId ? 'active' : ''}" ${th.id === threadId ? 'aria-current="true"' : ''}>
+              <span class="avatar" aria-hidden="true">${esc((other || '?').trim().charAt(0).toUpperCase())}</span>
+              <span class="tl-body">
+                <span class="tl-top"><strong>${esc(other)}</strong><time>${esc(shortDate(th.updated_at))}</time></span>
+                <span class="tl-listing">${esc(th.listing_title)}${th.offer_status ? ` <span class="pill">${esc(th.offer_status)}</span>` : ''}</span>
+                <span class="tl-last">${esc(th.last_message || '')}</span>
+              </span>
+            </a>`; }).join('') : `<div class="blank small-blank"><h2>${esc(t('empty_inbox'))}</h2><p>${me.role === 'customer' ? 'Open a listing and message the owner or make an offer.' : 'When someone writes about your land, it shows up here.'}</p></div>`}
+          </nav>
+          <div id="threadPane">${threadId ? loading() : `<div class="blank">${results.length ? '<h2>Pick a conversation</h2><p>Your messages and offers appear here.</p>' : ''}</div>`}</div>
         </div>
       </div>`;
     if (threadId) await renderThread(threadId);
@@ -1151,16 +1162,17 @@
     const open = d.offers.slice().reverse().find((o) => o.status === 'offered');
     const accepted = d.offers.find((o) => o.status === 'accepted');
     const isCustomer = me === d.thread.customer_id;
+    const otherName = name[isCustomer ? d.thread.lender_id : d.thread.customer_id] || 'Conversation';
     pane.innerHTML = `
-      <div class="card thread">
-        <div class="pad" style="border-bottom:1px solid var(--border)">
-          <a href="#/inbox" class="small inbox-back">← All conversations</a>
-          <h2 style="margin:4px 0"><a href="#/listing/${d.listing.id}">${esc(d.listing.title)}</a></h2>
-          <div class="small muted">Asking ${esc(d.listing.currency)} ${num(d.listing.price)}${d.listing.price_unit !== 'total' ? ` / ${esc(d.listing.price_unit)}` : ''}</div>
-        </div>
-        <div class="msgs" id="msgs">${d.messages.map((x) => `
-          <div class="msg ${x.from_user === me ? 'me' : ''}">${x.offer_id ? '<strong>Offer:</strong> ' : ''}${esc(x.body)}<div class="when">${esc(x.from_user === me ? 'You' : name[x.from_user])} · ${esc(when(x.created_at))}</div></div>`).join('') || '<p class="muted small">No messages yet.</p>'}</div>
-        ${accepted ? `<div class="offer-box"><strong>✓ Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. FarmAnswer does not handle payments.</div>` : ''}
+      <section class="thread" aria-label="Conversation with ${esc(otherName)}">
+        <header class="thread-head">
+          <a href="#/inbox" class="inbox-back" aria-label="All conversations">←</a>
+          <span class="avatar" aria-hidden="true">${esc(otherName.trim().charAt(0).toUpperCase())}</span>
+          <div class="th-title"><strong>${esc(otherName)}</strong>
+            <a href="#/listing/${d.listing.id}">${esc(d.listing.title)}</a>
+            <span class="muted small">Asking ${esc(d.listing.currency)} ${num(d.listing.price)}${d.listing.price_unit !== 'total' ? ` / ${esc(d.listing.price_unit)}` : ''}</span></div>
+        </header>
+        ${accepted ? `<div class="offer-box ok"><strong>Offer accepted:</strong> ${esc(d.listing.currency)} ${num(accepted.price)}${accepted.duration ? `, ${esc(accepted.duration)}` : ''}. Arrange a site visit and have a lawyer draft the agreement. FarmAnswer does not handle payments.</div>` : ''}
         ${open ? `<div class="offer-box">
             <div><strong>Open offer:</strong> ${esc(d.listing.currency)} ${num(open.price)}${open.duration ? ` · ${esc(open.duration)}` : ''} <span class="muted small">from ${esc(open.from_user === me ? 'you' : name[open.from_user])}</span></div>
             ${open.from_user !== me ? `<div class="row" style="margin-top:8px">
@@ -1168,12 +1180,14 @@
               <button class="btn small" data-respond="counter">${esc(t('counter'))}</button>
               <button class="btn small danger" data-respond="decline">${esc(t('decline'))}</button></div>` : '<div class="small muted">Waiting for a response.</div>'}
           </div>` : (isCustomer && !accepted ? `<div class="offer-box"><button class="btn small primary" id="newOffer">${esc(t('make_offer'))}</button></div>` : '')}
+        <div class="msgs" id="msgs">${d.messages.map((x) => `
+          <div class="msg ${x.from_user === me ? 'me' : ''}">${x.offer_id ? '<strong>Offer:</strong> ' : ''}${esc(x.body)}<div class="when">${esc(x.from_user === me ? 'You' : name[x.from_user])} · ${esc(when(x.created_at))}</div></div>`).join('') || '<p class="muted small" style="margin:auto">No messages yet. Say hello.</p>'}</div>
         <form class="compose" id="compose">
           <label for="c_body" class="sr-only">Message</label>
           <input id="c_body" name="body" maxlength="2000" placeholder="Write a message…" autocomplete="off" required>
           <button class="btn primary" type="submit">${esc(t('send'))}</button>
         </form>
-      </div>`;
+      </section>`;
     const msgs = $('#msgs'); msgs.scrollTop = msgs.scrollHeight;
     $('#compose').addEventListener('submit', async (e) => {
       e.preventDefault();
