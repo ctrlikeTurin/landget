@@ -4,6 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
 const { resolveThread, post } = require('./messages');
+const { sendMail } = require('../lib/mail');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -11,6 +12,29 @@ router.use(requireAuth);
 const KINDS = ['lease', 'sale', 'partnership'];
 const STATUSES = ['new', 'replied', 'accepted', 'declined', 'closed'];
 const KIND_LABEL = { lease: 'lease', sale: 'buy', partnership: 'partner on' };
+
+const oneLine = (s) => String(s).replace(/\s+/g, ' ').trim();
+
+// Email alert to the seller. Runs in the background: a slow or failing mail server never blocks or fails the request.
+async function emailSeller(sellerId, r) {
+  try {
+    const seller = await db.get('SELECT name, email, email_verified, suspended FROM users WHERE id = ?', sellerId);
+    if (!seller || !seller.email_verified || seller.suspended) return;
+    const base = String(process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+    const facts = [r.size ? `${r.size} acres` : '', r.budget ? `Budget ${r.currency} ${Number(r.budget).toLocaleString('en-US')}` : '', r.start ? `From ${r.start}` : ''].filter(Boolean);
+    const text = `Hello ${oneLine(seller.name)},
+
+${oneLine(r.buyer)} sent a request to ${KIND_LABEL[r.kind]} "${oneLine(r.title)}".
+${facts.length ? `\n${facts.join(' · ')}\n` : ''}
+"${String(r.message).slice(0, 400)}"
+
+Reply, accept or decline here:
+${base}/requests
+
+You get this email because your land is listed on FarmAnswer.`;
+    await sendMail(seller.email, `New request on ${oneLine(r.title).slice(0, 80)}`, text);
+  } catch (e) { console.warn('[mail] request alert failed:', e.message); }
+}
 
 // Customer sends a structured request. It also opens (or reuses) the conversation, so replies happen in the inbox.
 router.post('/', async (req, res) => {
@@ -41,6 +65,7 @@ router.post('/', async (req, res) => {
     return rid;
   });
   await notify(t.lender_id, 'request', `New request on ${l.title}`, `${req.user.name} wants to ${KIND_LABEL[kind]} it`, '#/requests');
+  emailSeller(t.lender_id, { buyer: req.user.name, title: l.title, kind, size, budget, start, message, currency: l.currency });
   res.status(201).json({ id, thread_id: t.id });
 });
 

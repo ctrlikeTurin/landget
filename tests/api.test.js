@@ -527,6 +527,13 @@ describe('requests', () => {
     assert.equal(row.size_acres, 2);
     assert.ok(mine.body.counts.new >= 1);
     assert.ok((await lender.get('/api/notifications').expect(200)).body.results.some((n) => n.kind === 'request'));
+    await new Promise((r) => setTimeout(r, 100)); // the email goes out in the background
+    const mail = outbox.filter((m) => m.to === 'lender@t.test' && /New request/.test(m.subject)).at(-1);
+    assert.ok(mail, 'seller gets an email alert');
+    assert.match(mail.text, /customer user/);
+    assert.match(mail.text, /Two acres for maize/);
+    assert.match(mail.text, /\/requests/);
+    assert.equal(outbox.some((m) => m.to === 'customer@t.test' && /New request/.test(m.subject)), false);
     assert.equal((await other.get('/api/requests').expect(200)).body.results.length, 0);
     await other.post(`/api/requests/${requestId}/status`).send({ status: 'closed' }).expect(404);
   });
