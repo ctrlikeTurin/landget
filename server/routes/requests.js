@@ -34,7 +34,7 @@ Reply, accept or decline here:
 ${base}/requests
 
 You get this email because your land is listed on FarmAnswer.`;
-    await sendMail(seller.email, `New request on ${oneLine(r.title).slice(0, 80)}`, text);
+    await sendMail(seller.email, `New request on ${oneLine(r.title).slice(0, 80)}`, text, { cta: 'View the request' });
   } catch (e) { console.warn('[mail] request alert failed:', e.message); }
 }
 

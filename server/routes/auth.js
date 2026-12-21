@@ -146,7 +146,7 @@ router.post('/forgot-password', codeLimiter, async (req, res) => {
 
 ${base}/reset/${token}
 
-If you didn't ask for this, ignore this email and your password stays as it is.`);
+If you didn't ask for this, ignore this email and your password stays as it is.`, { cta: 'Choose a new password' });
     } catch (e) { console.warn('[mail] reset email failed:', e.message); }
   }
   res.json({ ok: true });

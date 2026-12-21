@@ -352,7 +352,7 @@ router.post('/staff', requireSuper, async (req, res) => {
   try {
     const base = String(process.env.APP_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
     await sendMail(email, 'You have been added to the FarmAnswer team',
-      `Hello ${name},\n\n${req.user.name} added you to the FarmAnswer admin team as ${staffRole === 'moderator' ? 'a moderator' : 'a super admin'}.\n\nChoose your password here. The link works once and expires in 3 days:\n${base}/reset/${token}\n`);
+      `Hello ${name},\n\n${req.user.name} added you to the FarmAnswer admin team as ${staffRole === 'moderator' ? 'a moderator' : 'a super admin'}.\n\nChoose your password here. The link works once and expires in 3 days:\n${base}/reset/${token}`, { cta: 'Choose your password' });
     emailed = true;
   } catch (e) { console.warn('[mail] staff invite failed:', e.message); }
   res.locals.detail = `${email} as ${staffRole} · why: ${res.locals.reason.slice(0, 100)}`;

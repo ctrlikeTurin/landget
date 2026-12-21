@@ -16,7 +16,7 @@ async function sendCode(user) {
     hash(user.id, code), Date.now() + TTL_MS, Date.now(), user.id);
   try {
     await sendMail(user.email, 'Your FarmAnswer verification code',
-      `Your FarmAnswer verification code is ${code}.\nIt expires in 15 minutes. If you didn't sign up, ignore this email.`);
+      `Your FarmAnswer verification code is ${code}.\n\nIt expires in 15 minutes. If you didn't sign up, ignore this email.`, { code, preheader: `Your code is ${code}` });
     return true;
   } catch (e) {
     console.warn('[mail] verification email failed:', e.message);
