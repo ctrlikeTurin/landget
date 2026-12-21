@@ -25,7 +25,15 @@ async function secureAccounts(env = process.env) {
   }
 
   const strong = env.ADMIN_PASSWORD && env.ADMIN_PASSWORD.length >= 12 && !DEFAULT_ADMIN.includes(env.ADMIN_PASSWORD);
+  // Recovery: set ADMIN_PASSWORD_RESET=yes with a new ADMIN_PASSWORD, deploy once, sign in, then delete the switch.
+  const reset = String(env.ADMIN_PASSWORD_RESET || '').toLowerCase() === 'yes';
+  if (reset && !strong) console.error('[security] ADMIN_PASSWORD_RESET ignored: ADMIN_PASSWORD must be 12+ characters and not a default.');
   for (const a of await db.all("SELECT id, email, password_hash FROM users WHERE role = 'admin'")) {
+    if (reset && strong) {
+      await set(a.id, env.ADMIN_PASSWORD);
+      console.warn(`[security] admin ${a.email}: password reset from ADMIN_PASSWORD. Remove ADMIN_PASSWORD_RESET now.`);
+      continue;
+    }
     if (!DEFAULT_ADMIN.some((p) => bcrypt.compareSync(p, a.password_hash))) continue;
     if (strong) {
       await set(a.id, env.ADMIN_PASSWORD);
