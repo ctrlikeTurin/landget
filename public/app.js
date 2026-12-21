@@ -289,7 +289,7 @@
               <label for="q" class="sr-only">${esc(t('search'))}</label>
               <input id="q" name="q" type="search" placeholder="${esc(t('search_placeholder'))}" value="${esc(browseState.q)}">
               <button class="btn primary" type="submit" aria-label="${esc(t('search'))}">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg>
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.3 12.9l5.4 5.4-1.4 1.4-5.4-5.4A8 8 0 1 1 10 2zm0 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12z"/></svg><span class="search-label">${esc(t('search'))}</span>
               </button>
             </form>
             <div class="row" style="margin-top:8px">
@@ -323,7 +323,7 @@
         <div id="landing" class="hidden">
           <p class="center"><button class="btn" type="button" id="seeAll"></button></p>
           <section aria-labelledby="typesTitle"><h2 id="typesTitle">${esc(t('by_type'))}</h2><div class="tiles" id="tiles"></div></section>
-          ${!state.user || state.user.role === 'lender' ? `<section class="sell"><h2>${esc(t('sell_title'))}</h2><p>${esc(t('sell_text'))}</p><a class="btn" href="${state.user ? '#/new' : '#/register'}">${esc(t('add_listing'))}</a></section>` : ''}
+          ${!state.user || state.user.role === 'lender' ? `<section class="sellrow"><div><h2>${esc(t('sell_title'))}</h2><p>${esc(t('sell_text'))}</p></div><a class="btn primary" href="${state.user ? '#/new' : '#/register'}">${esc(t('add_listing'))}</a></section>` : ''}
         </div>
         <div class="map-wrap"><div id="map" class="map" role="region" aria-label="Map of listings"></div></div>
         <button class="btn primary map-toggle" type="button" id="viewToggle">${icon('map', 18)} ${esc(t('map'))}</button>
@@ -363,8 +363,7 @@
       $('#tiles').innerHTML = state.meta.land_types.map((type) => {
         const mine = data.results.filter((l) => l.land_type === type);
         if (!mine.length) return '';
-        const cover = mine.find((l) => l.cover);
-        return `<button type="button" class="tile" data-type="${esc(type)}">${cover ? `<img src="${esc(cover.cover)}" alt="" loading="lazy">` : ''}<span><strong>${esc(t(type))}</strong>${complete ? `<small>${esc(t(mine.length === 1 ? 'result_one' : 'results', { n: mine.length }))}</small>` : ''}</span></button>`;
+                return `<button type="button" class="typelink" data-type="${esc(type)}">${esc(t(type))}${complete ? ` <small>${mine.length}</small>` : ''}</button>`;
       }).join('');
     }
 
@@ -436,7 +435,7 @@
     const showResults = () => load().then(() => { if (alive) scrollTo(0, 0); });
     $('#seeAll').addEventListener('click', () => { browseState.all = true; showResults(); });
     $('#tiles').addEventListener('click', (e) => {
-      const tile = e.target.closest('.tile'); if (!tile) return;
+      const tile = e.target.closest('.typelink'); if (!tile) return;
       browseState.filters.land_type = tile.dataset.type;
       filtersEl.elements.land_type.value = tile.dataset.type;
       showResults();
@@ -707,19 +706,45 @@
     if (!user.email_verified && user.role !== 'admin') { go('#/verify'); return; }
     go(next || (user.role === 'lender' ? '#/dashboard' : user.role === 'admin' ? '#/admin' : '#/'));
   }
+
+  // Sign-in pages: form on the left, plain facts on the right (the panel hides on small screens).
+  const authShell = (inner) => `
+    <div class="auth-split">
+      <div class="auth-main"><div class="auth-box">${inner}</div></div>
+      <aside class="auth-aside" aria-label="About FarmAnswer">
+        <!-- Slot for the owner's own photo or drawing: put it behind this text when there is one. -->
+        <div>
+          <p class="auth-kicker">FarmAnswer</p>
+          <h2>Know who owns the land before you commit.</h2>
+          <ul>
+            <li>Title deed and owner ID are reviewed by a person before a listing gets a badge.</li>
+            <li>Owner phone numbers are shown only to people who are signed in.</li>
+            <li>We never handle payment. You pay the owner directly, after your lawyer has checked.</li>
+          </ul>
+        </div>
+      </aside>
+    </div>`;
+  const pwField = (id, name, autocomplete, label, extra = '') => `
+    <div class="field"><label for="${id}">${esc(label)}</label>
+      <div class="pw"><input id="${id}" name="${name}" type="password" autocomplete="${autocomplete}" required ${extra}><button type="button" class="pw-toggle" data-pw="${id}" aria-pressed="false">Show</button></div>
+    </div>`;
+  main.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pw]'); if (!b) return;
+    const input = document.getElementById(b.dataset.pw); const show = input.type === 'password';
+    input.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', String(show));
+  });
   function viewLogin() {
-    main.innerHTML = `
-      <div class="page"><div class="card pad auth">
-        <h1>${esc(t('login'))}</h1>
-        <form id="loginForm">
+    main.innerHTML = authShell(`
+        <h1>Log in</h1>
+        <p class="sub">Welcome back. Log in to see owner contacts, save land and message owners.</p>
+        <form id="loginForm" novalidate>
           <div class="field"><label for="l_email">${esc(t('email'))}</label><input id="l_email" name="email" type="email" autocomplete="email" required></div>
-          <div class="field"><label for="l_pw">${esc(t('password'))}</label><input id="l_pw" name="password" type="password" autocomplete="current-password" required></div>
+          <div class="field"><div class="label-row"><label for="l_pw">${esc(t('password'))}</label><a class="small" href="#/forgot">Forgot password?</a></div>
+            <div class="pw"><input id="l_pw" name="password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-pw="l_pw" aria-pressed="false">Show</button></div></div>
           <p class="error" role="alert" id="l_err"></p>
-          <button class="btn primary" type="submit" style="width:100%">${esc(t('login'))}</button>
+          <button class="btn primary block" type="submit">Log in</button>
         </form>
-        <p class="small"><a href="#/forgot">Forgot your password?</a></p>
-        <p class="small">New here? <a href="#/register">${esc(t('register'))}</a></p>
-      </div></div>`;
+        <p class="switch">New to FarmAnswer? <a href="#/register">Create an account</a></p>`);
     $('#loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -728,17 +753,15 @@
     });
   }
   function viewForgot() {
-    main.innerHTML = `
-      <div class="page"><div class="card pad auth">
+    main.innerHTML = authShell(`
         <h1>Reset your password</h1>
-        <p class="small muted">Enter the email address you signed up with. If there is an account for it, we will send a link that lets you choose a new password.</p>
+        <p class="sub">Enter the email you signed up with. If there is an account for it, we will send a link to choose a new password.</p>
         <form id="forgotForm">
           <div class="field"><label for="f_email">${esc(t('email'))}</label><input id="f_email" name="email" type="email" autocomplete="email" required></div>
           <p class="error" role="alert" id="f_err"></p>
-          <button class="btn primary" type="submit" style="width:100%">Send reset link</button>
+          <button class="btn primary block" type="submit">Send reset link</button>
         </form>
-        <p class="small"><a href="#/login">Back to log in</a></p>
-      </div></div>`;
+        <p class="switch"><a href="#/login">Back to log in</a></p>`);
     $('#forgotForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('button', e.target); btn.disabled = true;
@@ -749,15 +772,14 @@
     });
   }
   function viewReset(token) {
-    main.innerHTML = `
-      <div class="page"><div class="card pad auth">
+    main.innerHTML = authShell(`
         <h1>Choose a new password</h1>
+        <p class="sub">Use at least 8 characters, with a letter and a number.</p>
         <form id="resetForm">
-          <div class="field"><label for="n_pw">New password</label><input id="n_pw" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="n_pw_hint"><span class="hint" id="n_pw_hint">At least 8 characters, with a letter and a number.</span></div>
+          ${pwField('n_pw', 'password', 'new-password', 'New password', 'minlength="8"')}
           <p class="error" role="alert" id="n_err"></p>
-          <button class="btn primary" type="submit" style="width:100%">Save password</button>
-        </form>
-      </div></div>`;
+          <button class="btn primary block" type="submit">Save password</button>
+        </form>`);
     $('#resetForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('button', e.target); btn.disabled = true;
@@ -768,9 +790,9 @@
     });
   }
   function viewRegister() {
-    main.innerHTML = `
-      <div class="page"><div class="card pad auth">
-        <h1>${esc(t('register'))}</h1>
+    main.innerHTML = authShell(`
+        <h1>Create your account</h1>
+        <p class="sub">It is free. Tell us what you are here to do.</p>
         <form id="regForm">
           <fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend>
             <div class="role-pick">
@@ -781,13 +803,13 @@
           <div class="field"><label for="r_name">${esc(t('name'))}</label><input id="r_name" name="name" autocomplete="name" required minlength="2"></div>
           <div class="field"><label for="r_email">${esc(t('email'))}</label><input id="r_email" name="email" type="email" autocomplete="email" required></div>
           <div class="field"><label for="r_phone">${esc(t('phone'))}</label><input id="r_phone" name="phone" type="tel" autocomplete="tel" placeholder="+254…"></div>
-          <div class="field"><label for="r_pw">${esc(t('password'))}</label><input id="r_pw" name="password" type="password" autocomplete="new-password" required minlength="8" aria-describedby="r_pw_hint"><span class="hint" id="r_pw_hint">At least 8 characters, with a letter and a number.</span></div>
-          <p class="small muted">By signing up you agree to the <a href="#/terms">Terms</a> and the <a href="#/privacy">Privacy policy</a>.</p>
-        <p class="error" role="alert" id="r_err"></p>
-          <button class="btn primary" type="submit" style="width:100%">${esc(t('register'))}</button>
+          ${pwField('r_pw', 'password', 'new-password', t('password'), 'minlength="8"')}
+          <p class="hint">At least 8 characters, with a letter and a number.</p>
+          <p class="error" role="alert" id="r_err"></p>
+          <button class="btn primary block" type="submit">Create account</button>
+          <p class="fine">By signing up you agree to the <a href="#/terms">Terms</a> and the <a href="#/privacy">Privacy policy</a>.</p>
         </form>
-        <p class="small">Have an account? <a href="#/login">${esc(t('login'))}</a></p>
-      </div></div>`;
+        <p class="switch">Already have an account? <a href="#/login">Log in</a></p>`);
     $('#regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const btn = $('button', e.target); btn.disabled = true;
