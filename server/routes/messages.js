@@ -34,6 +34,10 @@ async function resolveThread(req) {
 async function post(q, t, fromUser, body, offerId = null) {
   await q.run('INSERT INTO messages (thread_id, from_user, body, offer_id) VALUES (?, ?, ?, ?)', t.id, fromUser.id, body, offerId);
   await q.run('UPDATE threads SET updated_at = CURRENT_TIMESTAMP WHERE id = ?', t.id);
+  // The seller answering a fresh request moves it from New to Replied.
+  if (fromUser.id === t.lender_id) {
+    await q.run("UPDATE requests SET status = 'replied', updated_at = CURRENT_TIMESTAMP WHERE thread_id = ? AND status = 'new'", t.id);
+  }
 }
 
 const other = (t, user) => (t.customer_id === user.id ? t.lender_id : t.customer_id);

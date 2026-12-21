@@ -135,11 +135,11 @@
   function renderNav() {
     const u = state.user;
     const links = [['#/', t('browse')]];
-    if (u && u.role === 'customer') links.push(['#/saved', t('saved')], ['#/inbox', t('inbox')]);
-    if (u && u.role === 'lender') links.push(['#/dashboard', t('dashboard')], ['#/inbox', t('inbox')]);
+    if (u && u.role === 'customer') links.push(['#/saved', t('saved')], ['#/requests', t('requests')], ['#/inbox', t('inbox')]);
+    if (u && u.role === 'lender') links.push(['#/dashboard', t('dashboard')], ['#/requests', t('requests')], ['#/inbox', t('inbox')]);
     if (u && u.role === 'admin') links.push(['#/admin', t('admin')]);
     const here = path().split('/').slice(0, 2).join('/') || '#/';
-    const icons = { '#/': 'home', '#/saved': 'heart', '#/inbox': 'chat', '#/dashboard': 'list', '#/admin': 'shield', '#/login': 'key', '#/register': 'user' };
+    const icons = { '#/': 'home', '#/saved': 'heart', '#/inbox': 'chat', '#/requests': 'mail', '#/dashboard': 'list', '#/admin': 'shield', '#/login': 'key', '#/register': 'user' };
     const item = ([h, l]) => `<a href="${h}" class="${here === h ? 'active' : ''}"${here === h ? ' aria-current="page"' : ''}><span class="ico">${icon(icons[h])}</span>${esc(l)}</a>`;
     $('#nav').innerHTML = links.map(item).join('')
       + (u && !u.email_verified && u.role !== 'admin' ? '<a href="#/verify" class="nav-warn"><span class="ico">' + icon('mail') + '</span>Verify email</a>' : '')
@@ -212,6 +212,7 @@
     [/^#\/new$/, (m) => viewForm(m, null), 'lender'],
     [/^#\/edit\/(\d+)$/, (m) => viewForm(m, m[1]), 'lender'],
     [/^#\/inbox(?:\/(\d+))?$/, viewInbox, 'any'],
+    [/^#\/requests$/, viewRequests, 'any'],
     [/^#\/saved$/, viewSaved, 'any'],
     [/^#\/notifications$/, viewNotifications, 'any'],
     [/^#\/admin$/, viewAdmin, 'admin'],
@@ -518,8 +519,9 @@
               ${l.negotiable ? `<p class="muted small" style="margin:0">${esc(t('negotiable'))}</p>` : ''}
               <p class="small">Listed by <strong>${esc(l.owner.name)}</strong></p>
               ${canNegotiate ? `
+                <button class="btn primary" id="reqBtn" type="button" style="width:100%;margin-top:12px">${esc(t('send_request'))}</button>
                 <div class="row" style="margin:12px 0">
-                  <button class="btn primary" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
+                  <button class="btn" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
                   <button class="btn" id="msgBtn" type="button">${esc(t('message_owner'))}</button>
                 </div>` : ''}
               ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${icon('heart', 16)} <span>${esc(t(l.saved ? 'unsave' : 'save'))}</span></button>` : ''}
@@ -556,6 +558,8 @@
     });
     const offerBtn = $('#offerBtn');
     if (offerBtn) offerBtn.addEventListener('click', () => offerDialog({ listing_id: l.id }, l));
+    const reqBtn = $('#reqBtn');
+    if (reqBtn) reqBtn.addEventListener('click', () => requestDialog(l));
     const msgBtn = $('#msgBtn');
     if (msgBtn) msgBtn.addEventListener('click', () => formDialog({
       title: `${t('message_owner')}`,
@@ -597,6 +601,27 @@
     });
     d.showModal();
     const first = $('input,textarea,select', form); if (first) first.focus();
+  }
+  const KIND_WORDS = { lease: 'Lease it', sale: 'Buy it', partnership: 'Farm in partnership' };
+  function requestDialog(l) {
+    const kinds = (l.listing_types && l.listing_types.length ? l.listing_types : ['lease']).filter((k) => KIND_WORDS[k]);
+    formDialog({
+      title: t('send_request'),
+      fields: `
+        <div class="field"><label for="d_kind">What do you want to do?</label>
+          <select id="d_kind" name="kind">${kinds.map((k) => `<option value="${k}">${esc(KIND_WORDS[k])}</option>`).join('')}</select></div>
+        <div class="field"><label for="d_size">How much land (acres)</label><input id="d_size" name="size_acres" type="number" min="0.01" step="any" inputmode="decimal" placeholder="Optional"></div>
+        <div class="field"><label for="d_budget">Your budget (${esc(l.currency)})</label><input id="d_budget" name="budget" type="number" min="1" inputmode="numeric" placeholder="Optional"></div>
+        <div class="field"><label for="d_start">When would you start?</label><input id="d_start" name="start_date" type="date"></div>
+        <div class="field"><label for="d_rmsg">Tell the owner what you need</label><textarea id="d_rmsg" name="message" required minlength="5" maxlength="1500" placeholder="What you will use the land for, and when you can visit."></textarea></div>
+        <p class="notice small">${esc(t('disclaimer'))}</p>`,
+      submit: t('send_request'),
+      onSubmit: async (fd) => {
+        await api('/requests', { method: 'POST', body: { listing_id: l.id, kind: fd.get('kind'), size_acres: fd.get('size_acres'), budget: fd.get('budget'), start_date: fd.get('start_date'), message: fd.get('message') } });
+        toast('Request sent. You will see the answer here.');
+        go('#/requests');
+      },
+    });
   }
   function offerDialog(target, l, { counterOf = null } = {}) {
     formDialog({
@@ -1153,6 +1178,69 @@
       <div class="mine cards">${results.length ? results.map((l) => `
         <a class="card lcard" href="#/listing/${l.id}">${coverImg(l)}<div><div class="row">${levelPill(l)} ${typePills(l)}</div><h3>${esc(l.title)}</h3><div class="price">${esc(priceText(l))}</div><div class="meta">${esc(sizeText(l))} · ${esc(place(l))}</div></div></a>`).join('')
     : `<div class="card">${empty(t('empty_saved'), 'Tap ♡ Save on a listing to keep it here.')}</div>`}</div></div>`;
+  }
+
+  // ---------- requests ----------
+  const REQ_STATUS = { new: 'New', replied: 'Replied', accepted: 'Accepted', declined: 'Declined', closed: 'Closed' };
+  const REQ_PILL = { new: 'pending', accepted: 'verified', declined: 'rejected' };
+  const REQ_KIND = { lease: 'Lease', sale: 'Buy', partnership: 'Partnership' };
+  async function viewRequests() {
+    const me = state.user;
+    if (me.role === 'admin') return go('#/admin');
+    const seller = me.role === 'lender';
+    const { results, counts } = await api('/requests');
+    let filter = 'all';
+    const when = (x) => { const d = new Date(String(x).replace(' ', 'T') + 'Z'); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const row = (r) => {
+      const who = seller ? r.customer_name : r.lender_name;
+      const facts = [r.size_acres ? `${Number(r.size_acres).toLocaleString()} acres` : '', r.budget ? `Budget ${r.currency} ${Number(r.budget).toLocaleString()}` : '', r.start_date ? `From ${niceDate(r.start_date)}` : ''].filter(Boolean);
+      const open = r.status !== 'closed';
+      return `
+        <article class="rrow" data-id="${r.id}">
+          <span class="avatar" aria-hidden="true">${esc((who || '?').trim().charAt(0).toUpperCase())}</span>
+          <div class="rmain">
+            <div class="rtop"><strong>${esc(who)}</strong> <span class="pill type">${esc(REQ_KIND[r.kind] || r.kind)}</span> <span class="pill ${REQ_PILL[r.status] || ''}">${esc(REQ_STATUS[r.status] || r.status)}</span></div>
+            <div class="lmeta"><a href="#/listing/${r.listing_id}">${esc(r.listing_title)}</a> · ${esc(when(r.created_at))}</div>
+            ${facts.length ? `<div class="rfacts">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}
+            <p class="rmsg">${esc(r.message)}</p>
+          </div>
+          <div class="lactions">
+            <a class="btn small ${seller && r.status === 'new' ? 'primary' : ''}" href="#/inbox/${r.thread_id}">${seller ? 'Reply' : 'Open chat'}</a>
+            ${seller && open && r.status !== 'accepted' ? '<button class="btn small" data-act="accepted">Accept</button>' : ''}
+            ${seller && open && r.status !== 'declined' ? '<button class="btn small" data-act="declined">Decline</button>' : ''}
+            ${open ? `<button class="btn small" data-act="closed">${seller ? 'Close' : 'Withdraw'}</button>` : ''}
+          </div>
+        </article>`;
+    };
+    main.innerHTML = `
+      <div class="page">
+        <div class="page-head"><div><h1>${esc(t('requests'))}</h1><p class="sub">${seller ? 'People asking about your land. Reply, accept or decline here.' : 'The requests you have sent to land owners.'}</p></div></div>
+        ${results.length ? `
+          <div class="chips" role="group" aria-label="Filter requests">
+            ${['all', 'new', 'replied', 'accepted', 'declined', 'closed'].map((s) => `<button type="button" class="chip" data-f="${s}" aria-pressed="${s === 'all'}">${s === 'all' ? 'All' : REQ_STATUS[s]} <span class="muted">${s === 'all' ? results.length : counts[s]}</span></button>`).join('')}
+          </div>
+          <div class="lrows rlist" id="rlist"></div>`
+        : `<div class="blank"><h2>${seller ? 'No requests yet' : 'You have not sent any requests'}</h2><p>${seller ? 'When someone asks to lease, buy or farm your land, it shows up here and you get a notification.' : 'Open a listing and choose Send a request to ask the owner about it.'}</p>${seller ? '' : '<a class="btn primary" href="#/">Browse land</a>'}</div>`}
+      </div>`;
+    const list = $('#rlist');
+    if (!list) return;
+    const draw = () => {
+      const shown = filter === 'all' ? results : results.filter((r) => r.status === filter);
+      list.innerHTML = shown.length ? shown.map(row).join('') : `<div class="blank small-blank"><p>No ${esc((REQ_STATUS[filter] || '').toLowerCase())} requests.</p></div>`;
+    };
+    draw();
+    $$('.chip[data-f]').forEach((c) => c.addEventListener('click', () => {
+      filter = c.dataset.f;
+      $$('.chip[data-f]').forEach((x) => x.setAttribute('aria-pressed', x === c));
+      draw();
+    }));
+    list.addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-act]'); if (!b) return;
+      const id = b.closest('[data-id]').dataset.id;
+      b.disabled = true;
+      try { await api(`/requests/${id}/status`, { method: 'POST', body: { status: b.dataset.act } }); toast(`Request ${b.dataset.act}.`); route(); }
+      catch (err) { toast(err.message); b.disabled = false; }
+    });
   }
 
   // ---------- inbox ----------

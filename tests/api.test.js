@@ -506,3 +506,42 @@ describe('continue with Google', () => {
     process.env.GOOGLE_CLIENT_ID = CID;
   });
 });
+
+describe('requests', () => {
+  let other, requestId, threadId;
+  before(async () => { other = await register('customer', 'customer2@t.test'); });
+
+  test('a customer can only ask for what the listing offers, and only once while open', async () => {
+    await customer.post('/api/requests').send({ listing_id: listingId, kind: 'sale', message: 'I want to buy it' }).expect(400);
+    await customer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'hi' }).expect(400); // too short
+    const r = await customer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', size_acres: 2, budget: 30000, start_date: '2027-02-01', message: 'Two acres for maize, please.' }).expect(201);
+    requestId = r.body.id; threadId = r.body.thread_id;
+    await customer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'Asking again' }).expect(409);
+    await lender.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'My own land' }).expect(400);
+  });
+
+  test('the seller sees it as new and is notified; a stranger sees nothing', async () => {
+    const mine = await lender.get('/api/requests').expect(200);
+    const row = mine.body.results.find((x) => x.id === requestId);
+    assert.equal(row.status, 'new');
+    assert.equal(row.size_acres, 2);
+    assert.ok(mine.body.counts.new >= 1);
+    assert.ok((await lender.get('/api/notifications').expect(200)).body.results.some((n) => n.kind === 'request'));
+    assert.equal((await other.get('/api/requests').expect(200)).body.results.length, 0);
+    await other.post(`/api/requests/${requestId}/status`).send({ status: 'closed' }).expect(404);
+  });
+
+  test('replying moves it to replied; the seller can accept once, the customer can withdraw', async () => {
+    await lender.post('/api/messages').send({ thread_id: threadId, body: 'Yes, come and see it on Saturday.' }).expect(201);
+    let row = (await lender.get('/api/requests')).body.results.find((x) => x.id === requestId);
+    assert.equal(row.status, 'replied');
+    await customer.post(`/api/requests/${requestId}/status`).send({ status: 'accepted' }).expect(400); // customers can only withdraw
+    await lender.post(`/api/requests/${requestId}/status`).send({ status: 'accepted' }).expect(200);
+    await lender.post(`/api/requests/${requestId}/status`).send({ status: 'accepted' }).expect(400);
+    row = (await customer.get('/api/requests')).body.results.find((x) => x.id === requestId);
+    assert.equal(row.status, 'accepted');
+    await customer.post(`/api/requests/${requestId}/status`).send({ status: 'closed' }).expect(200);
+    await lender.post(`/api/requests/${requestId}/status`).send({ status: 'declined' }).expect(400); // closed is final
+    await customer.post('/api/requests').send({ listing_id: listingId, kind: 'lease', message: 'A new request after closing' }).expect(201);
+  });
+});

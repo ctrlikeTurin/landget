@@ -112,6 +112,25 @@ CREATE TABLE IF NOT EXISTS offers (
   created_at ${ts}
 );
 
+-- A structured enquiry from a customer about a listing; the seller manages these on the Requests page.
+CREATE TABLE IF NOT EXISTS requests (
+  id ${id},
+  listing_id INTEGER NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  thread_id INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+  customer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  lender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('lease','sale','partnership')),
+  size_acres ${real},
+  budget ${real},
+  start_date TEXT,
+  message TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','replied','accepted','declined','closed')),
+  created_at ${ts},
+  updated_at ${ts}
+);
+CREATE INDEX IF NOT EXISTS idx_requests_lender ON requests(lender_id, status);
+CREATE INDEX IF NOT EXISTS idx_requests_customer ON requests(customer_id);
+
 CREATE TABLE IF NOT EXISTS messages (
   id ${id},
   thread_id INTEGER NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
