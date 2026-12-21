@@ -324,7 +324,7 @@ router.post('/:id/save', requireAuth, async (req, res) => {
   res.json({ saved: !exists });
 });
 
-router.post('/:id/report', requireAuth, async (req, res) => {
+router.post('/:id/report', requireAuth, require('../lib/limits').reportWrites, async (req, res) => {
   const l = await getListing(req.params.id);
   if (!l) return res.status(404).json({ error: 'Listing not found.' });
   const reason = v.str(req.body.reason, 'Reason', { min: 5, max: 1000, required: true });

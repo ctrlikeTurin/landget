@@ -8,6 +8,7 @@ const scam = require('../lib/scam');
 
 const router = express.Router();
 router.use(requireAuth);
+router.post('/', require('../lib/limits').chatWrites);
 
 const httpError = (status, msg) => Object.assign(new Error(msg), { status });
 const getThread = (id) => db.get('SELECT * FROM threads WHERE id = ?', Number(id) || 0);

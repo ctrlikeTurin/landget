@@ -811,6 +811,7 @@
         <p class="sub">Enter the email you signed up with. If there is an account for it, we will send a link to choose a new password.</p>
         <form id="forgotForm">
           <div class="field"><label for="f_email">${esc(t('email'))}</label><input id="f_email" name="email" type="email" autocomplete="email" required></div>
+          <div class="hp" aria-hidden="true"><label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
           <p class="error" role="alert" id="f_err"></p>
           <button class="btn primary block" type="submit">Send reset link</button>
         </form>
@@ -848,6 +849,7 @@
         <p class="sub">It is free. Tell us what you are here to do.</p>
         ${googleBlock()}
         <form id="regForm">
+          <div class="hp" aria-hidden="true"><label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
           <fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend>
             <div class="role-pick">
               <label><input type="radio" name="role" value="customer" checked> <span>${esc(t('role_customer'))}</span></label>
@@ -1376,17 +1378,18 @@
         <li><strong>Listings:</strong> the details, photos, map pin and contact details you enter. Contact details are shown only to logged-in users.</li>
         <li><strong>Verification documents:</strong> the title deed and your ID or passport. They are stored privately and can be opened only by you and administrators. The ID is never shown to anyone else. The title deed is shown to the public only if you choose "Show title deed to customers".</li>
         <li><strong>On-site check:</strong> if you do one, the photo and your phone's GPS position at that moment. Only you and administrators see them; the public sees only whether the check passed.</li>
-        <li><strong>Messages and offers</strong> between you and the other person in a conversation, and notifications about them.</li>
+        <li><strong>Messages, offers and requests</strong> between you and the other person in a conversation, and notifications about them. Sellers also get an email when a buyer sends a request. To fight fraud, administrators are alerted when a message contains a phrase from a scam watch-list (for example asking for a deposit before viewing) and can read that message; opening that list is recorded.</li>
+        <li><strong>Sign in with Google:</strong> if you choose it, Google tells us your name and email address. We never see your Google password.</li>
         <li><strong>Assistant:</strong> what you type to the assistant is processed by our server and, when the AI mode is switched on, sent to an AI provider (OpenRouter) to write the reply.</li>
         <li><strong>Location:</strong> "Near me" uses your device's position in your browser to filter results; we do not store that position.</li>
         <li><strong>Sign-ins and account actions:</strong> we record what was done and when, with your approximate location (country, sometimes city) and a shortened IP address. A failed sign-in is recorded with the email address that was typed. Only administrators can see this record, and it is kept for 90 days.</li>
       </ul>
       <h2>Cookies and third parties</h2>
-      <p>One cookie keeps you logged in. We use no advertising or analytics trackers. Map tiles come from OpenStreetMap and Esri, the map code from unpkg, address search from Nominatim, and verification emails go through Brevo. Those services receive the request details a browser normally sends.</p>
+      <p>One cookie keeps you logged in. We use no advertising or analytics trackers. Map tiles come from OpenStreetMap and Esri, the map code from unpkg, address search from Nominatim, and emails (verification codes, password resets, request alerts) go through Brevo. The site runs on Render and Cloudflare, data is stored with Supabase, and Google provides the sign-in button. Those services receive the request details a browser normally sends. The cookie is needed for you to stay logged in, so there is no cookie banner.</p>
       <h2>Who sees what</h2>
       <p>We do not sell personal data. Administrators see what they need to review listings and reports and to manage accounts, including the record of sign-ins and account actions.</p>
       <h2>Your choices</h2>
-      <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site.</p>`],
+      <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site. Activity records are deleted after 90 days; the record of what administrators did on accounts and settings is kept for a year.</p>`],
   };
   function viewPage(kind) {
     const [title, body] = PAGES[kind];

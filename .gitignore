@@ -5,3 +5,5 @@ uploads/private/
 uploads/public/*
 !uploads/public/.gitkeep
 .wrangler/
+
+backups/

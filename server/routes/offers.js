@@ -8,6 +8,7 @@ const { resolveThread, post, other, getThread, isParty } = require('./messages')
 
 const router = express.Router();
 router.use(requireAuth);
+router.post('/', require('../lib/limits').chatWrites);
 
 const fmt = (n, cur) => `${cur} ${Number(n).toLocaleString('en-US')}`;
 const offerInput = (b) => ({

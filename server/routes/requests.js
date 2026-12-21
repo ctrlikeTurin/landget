@@ -10,6 +10,7 @@ const scam = require('../lib/scam');
 
 const router = express.Router();
 router.use(requireAuth);
+router.post('/', require('../lib/limits').chatWrites);
 
 const KINDS = ['lease', 'sale', 'partnership'];
 const STATUSES = ['new', 'replied', 'accepted', 'declined', 'closed'];

@@ -654,3 +654,41 @@ describe('admin controls, staff and scam rules', () => {
     await lender.get('/api/admin/flags').expect(403);
   });
 });
+
+describe('launch checklist: bots, errors and page source', () => {
+  test('hidden honeypot field: a bot gets a fake success and no account', async () => {
+    await request(app).post('/api/auth/register').send({ name: 'Bot Smith', email: 'bot@t.test', password: 'Passw0rd!', role: 'customer', website: 'http://spam.example' }).expect(201);
+    assert.equal(await db.get("SELECT 1 FROM users WHERE email = 'bot@t.test'"), undefined);
+    const before = outbox.length;
+    await request(app).post('/api/auth/forgot-password').send({ email: 'customer@t.test', website: 'x' }).expect(200);
+    assert.equal(outbox.length, before, 'no reset email for a bot');
+  });
+
+  test('a malformed request gets a plain error, not parser internals', async () => {
+    const r = await request(app).post('/api/auth/login').set('Content-Type', 'application/json').send('{bad').expect(400);
+    assert.equal(r.body.error, 'The request could not be read.');
+  });
+
+  test('the page source holds real text and its own title and description', async () => {
+    const home = (await request(app).get('/')).text;
+    assert.match(home, /<h1>Find land to lease, buy or farm in partnership<\/h1>/);
+    assert.ok(!home.includes('Loading listings…'));
+    assert.match(home, /<noscript>/);
+    const priv = (await request(app).get('/privacy')).text;
+    assert.match(priv, /<title>Privacy · FarmAnswer<\/title>/);
+    assert.match(priv, /name="description" content="What FarmAnswer collects/);
+    const page = (await request(app).get(`/listing/${listingId}`)).text;
+    assert.match(page, /<h1>/);
+    assert.match(page, /<title>[^<]+ · FarmAnswer<\/title>/);
+    const login = (await request(app).get('/login')).text;
+    assert.match(login, /content="noindex"/);
+    assert.ok(!/<h1>/.test(login.replace(/<script[\s\S]*?<\/script>/g, '')), 'private pages carry no extra text');
+  });
+
+  test('every table is covered by row level security in the Postgres setup', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'server', 'db.js'), 'utf8');
+    const created = [...src.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map((m) => m[1]);
+    const rls = (src.match(/\['users', 'listings'[^\]]*\]/) || [''])[0];
+    for (const t of created) assert.ok(rls.includes(`'${t}'`), `${t} is missing from the RLS list`);
+  });
+});

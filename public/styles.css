@@ -396,6 +396,10 @@ i.buyers { background: var(--series-buyer); }
 
 /* ---- boot, footer, prose, small helpers ---- */
 .center { text-align: center; }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.seo { max-width: 760px; margin: 40px auto; padding: 0 16px; }
+.seo h1 { font-size: 1.6rem; margin: 0 0 8px; }
+.seo ul { padding-left: 18px; }
 .boot { max-width: 640px; margin: 64px auto; padding: 0 16px; color: var(--muted); }
 #main { min-height: 60vh; }
 .site-footer { border-top: 1px solid var(--border); background: var(--surface); }

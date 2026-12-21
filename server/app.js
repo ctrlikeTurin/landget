@@ -103,7 +103,9 @@ app.get('/{*splat}', pages.servePage);
 app.use((err, _req, res, _next) => {
   const status = err.status || err.statusCode || 500;
   if (status >= 500) console.error(err);
-  res.status(status).json({ error: status >= 500 ? 'Something went wrong. Please try again.' : err.message });
+  // Parser and framework errors carry internals (positions, limits): say only what the visitor needs.
+  const plain = err.type === 'entity.parse.failed' ? 'The request could not be read.' : err.type === 'entity.too.large' ? 'The request is too large.' : null;
+  res.status(status).json({ error: plain || (status >= 500 ? 'Something went wrong. Please try again.' : err.message) });
 });
 
 module.exports = app;

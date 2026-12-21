@@ -39,6 +39,7 @@ const codeLimiter = rateLimit({
 
 router.post('/register', loginLimiter, async (req, res) => {
   const b = req.body || {};
+  if (b.website) return res.status(201).json({ verification_sent: true }); // honeypot: only bots fill the hidden field
   const name = v.str(b.name, 'Name', { min: 2, max: 80, required: true });
   const email = await checkEmail(b.email);
   const phone = v.str(b.phone, 'Phone', { max: 30 }) || null;
@@ -134,6 +135,7 @@ const RESET_TTL_MS = 60 * 60 * 1000;
 const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 
 router.post('/forgot-password', codeLimiter, async (req, res) => {
+  if (req.body && req.body.website) return res.json({ ok: true }); // honeypot
   const email = v.email(req.body && req.body.email);
   const user = await db.get('SELECT id, email, suspended FROM users WHERE email = ?', email);
   if (user && !user.suspended) {
