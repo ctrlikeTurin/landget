@@ -102,7 +102,7 @@ app.get('/{*splat}', pages.servePage);
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   const status = err.status || err.statusCode || 500;
-  if (status >= 500) console.error(err);
+  if (status >= 500 && status !== 503) console.error(err); // 503 is the deliberate pause switches, not a fault
   // Parser and framework errors carry internals (positions, limits): say only what the visitor needs.
   const plain = err.type === 'entity.parse.failed' ? 'The request could not be read.' : err.type === 'entity.too.large' ? 'The request is too large.' : null;
   res.status(status).json({ error: plain || (status >= 500 ? 'Something went wrong. Please try again.' : err.message) });
