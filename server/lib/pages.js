@@ -67,7 +67,7 @@ async function meta(req, p) {
   if (TITLES[p]) { m.title = `${TITLES[p]} · FarmAnswer`; m.description = DESCRIPTIONS[p]; m.heading = TITLES[p]; }
   const lm = p.match(/^\/listing\/(\d+)$/);
   if (lm) {
-    const l = await db.get("SELECT * FROM listings WHERE id = ? AND status = 'verified' AND country NOT IN ('Rwanda')", Number(lm[1]));
+    const l = await db.get("SELECT * FROM listings WHERE id = ? AND status = 'verified' AND country = 'Kenya'", Number(lm[1]));
     if (l) {
       const photo = await db.get('SELECT filename FROM photos WHERE listing_id = ? ORDER BY position, id LIMIT 1', l.id);
       const types = String(l.listing_types).split(',').join(' / ');
@@ -87,7 +87,7 @@ async function meta(req, p) {
 async function bodyHtml(p, m) {
   if (m.robots === 'noindex') return '';
   if (p === '/') {
-    const rows = await db.all("SELECT id, title, town, region, country, size, size_unit, land_type, listing_types FROM listings WHERE status = 'verified' AND country NOT IN ('Rwanda') ORDER BY id DESC LIMIT 24");
+    const rows = await db.all("SELECT id, title, town, region, country, size, size_unit, land_type, listing_types FROM listings WHERE status = 'verified' AND country = 'Kenya' ORDER BY id DESC LIMIT 24");
     const items = rows.map((l) => `<li><a href="/listing/${l.id}">${esc(l.title)}</a>: ${esc(l.size)} ${esc(l.size_unit)} of ${esc(l.land_type)} land in ${esc([l.town, l.region, l.country].filter(Boolean).join(', '))}, for ${esc(String(l.listing_types).split(',').join(' / '))}</li>`).join('');
     return `<div class="seo"><h1>Find land to lease, buy or farm in partnership</h1><p>Farms, plots and grazing land in Kenya. Every listing is checked by hand: title deed and owner ID first, then an official title search, then a site visit. FarmAnswer takes no payments.</p>${items ? `<h2>Newest land</h2><ul>${items}</ul>` : ''}<p><a href="/about">How the checks work</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p></div>`;
   }
@@ -130,7 +130,7 @@ async function servePage(req, res, next) {
 async function sitemap(req, res, next) {
   try {
     const base = origin(req);
-    const rows = await db.all("SELECT id, updated_at FROM listings WHERE status = 'verified' AND country NOT IN ('Rwanda') ORDER BY id");
+    const rows = await db.all("SELECT id, updated_at FROM listings WHERE status = 'verified' AND country = 'Kenya' ORDER BY id");
     const urls = ['/', '/about', '/terms', '/privacy', '/contact'].map((u) => `<url><loc>${esc(base + u)}</loc></url>`)
       .concat(rows.map((r) => `<url><loc>${esc(`${base}/listing/${r.id}`)}</loc>${r.updated_at ? `<lastmod>${esc(String(r.updated_at).slice(0, 10))}</lastmod>` : ''}</url>`));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
@@ -148,7 +148,7 @@ const SUMMARY = 'FarmAnswer is a marketplace for land in Kenya. Owners list land
 
 async function llmsText(req, full) {
   const base = origin(req);
-  const rows = await db.all("SELECT * FROM listings WHERE status = 'verified' AND country NOT IN ('Rwanda') ORDER BY id DESC LIMIT ?", full ? 100 : 50);
+  const rows = await db.all("SELECT * FROM listings WHERE status = 'verified' AND country = 'Kenya' ORDER BY id DESC LIMIT ?", full ? 100 : 50);
   const line = (l) => {
     const where = [l.town, l.region, l.country].filter(Boolean).join(', ');
     const head = `- [${l.title}](${base}/listing/${l.id}): ${l.size} ${l.size_unit} of ${l.land_type} land in ${where}, for ${String(l.listing_types).split(',').join(' / ')}, ${priceLine(l)}${l.is_example ? ' (example listing, not a real offer)' : `, ${LEVEL[l.verification_level || 0]}`}`;

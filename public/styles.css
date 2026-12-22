@@ -675,3 +675,35 @@ h1, h2, h3 { text-wrap: balance; }
 .install-bar span { color: var(--muted); }
 .install-bar .btn { flex: none; }
 @media (max-width: 640px) { .install-bar { left: var(--sp-3); right: calc(var(--sp-3) + 72px); flex-wrap: wrap; } .install-bar > div { flex: 1 1 140px; } }
+
+/* ---- search page structure: results list with the map beside it on wide screens; clearer card order ---- */
+.results .lcard > div:last-child { display: flex; flex-direction: column; gap: 2px; }
+.results .lcard .price { order: 1; }
+.results .lcard .lfacts { order: 2; font-size: var(--fs-sm); }
+.results .lcard .lfacts b { font-weight: 600; }
+.results .lcard .meta { order: 3; }
+.results .lcard h3 { order: 4; margin: var(--sp-1) 0 0; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
+.results .lcard .row { order: 5; }
+@media (min-width: 1000px) {
+  .browse:not(.landing) { max-width: none; margin: 0; padding-right: calc(44vw + var(--sp-6)); }
+  .browse:not(.landing) .map-wrap { visibility: visible; left: auto; width: 44vw; bottom: 0; border-left: 1px solid var(--border); }
+  .browse:not(.landing) .map-toggle { display: none; }
+  .browse:not(.landing) .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* phones */
+@media (max-width: 700px) {
+  .results { gap: var(--sp-5); }
+  .results .lcard > .fig > img, .results .lcard > .noimg { aspect-ratio: 4 / 3; }
+  .landing .hero p { font-size: var(--fs-md); }
+  .glass-card { padding: var(--sp-4); }
+  .glass-card h2 { margin-bottom: var(--sp-3); font-size: var(--fs-md); }
+  .glass-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+  .glass-stats > div { flex-direction: column; gap: 2px; padding-top: var(--sp-2); }
+  .glass-stats dd { text-align: left; }
+  .landing .result-head { margin-top: var(--sp-6); }
+  .map-toggle { bottom: calc(var(--tabbar) + 16px); }
+  .chat-fab { width: 48px; height: 48px; bottom: calc(var(--tabbar) + 16px); right: 12px; }
+}
+
+.chips { scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }

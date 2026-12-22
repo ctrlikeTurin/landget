@@ -77,7 +77,7 @@ const haversineKm = (a, b, c, d) => {
 const MONTHS = "(CASE WHEN l.duration_unit = 'years' THEN 12 ELSE 1 END)";
 
 async function search(f = {}, { limit = 50, offset = 0 } = {}) {
-  const where = ["l.status = 'verified'", "l.country NOT IN ('Rwanda')"];
+  const where = ["l.status = 'verified'", "l.country = 'Kenya'"];
   const p = [];
   const add = (sql, ...vals) => { where.push(sql); p.push(...vals); };
   const has = (v) => v != null && v !== '';

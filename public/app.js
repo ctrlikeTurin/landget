@@ -437,9 +437,10 @@
         <a class="card lcard" href="#/listing/${l.id}" data-id="${l.id}">
           ${coverImg(l)}
           <div>
-            <div class="price">${esc(priceText(l))} · ${esc(sizeText(l))}</div>
+            <div class="price">${esc(priceText(l))}</div>
+            <div class="lfacts"><b>${esc(sizeText(l))}</b> · ${esc(t(l.land_type))}${l.negotiable ? ` · ${esc(t('negotiable'))}` : ''}${l.distance_km != null ? ` · ${l.distance_km} km` : ''}</div>
+            <div class="meta">${esc(place(l))}</div>
             <h3>${esc(l.title)}</h3>
-            <div class="meta">${esc(place(l))} · ${esc(t(l.land_type))}${l.negotiable ? ` · ${esc(t('negotiable'))}` : ''}${l.distance_km != null ? ` · ${l.distance_km} km` : ''}</div>
             <div class="row">${levelPill(l)} ${typePills(l)}</div>
           </div>
         </a>`).join('');
@@ -455,6 +456,7 @@
       }
       if (browseState.near) bounds.push([browseState.near.lat, browseState.near.lng]);
       lastBounds = bounds;
+      map.invalidateSize();
       fit();
     }
 
@@ -1056,7 +1058,7 @@
 
           <fieldset><legend>Location</legend>
             <div class="grid3">
-              <div class="field"><label for="i_country">Country</label><select id="i_country" name="country">${['Kenya', 'Uganda', 'Tanzania'].map((c) => `<option ${l && l.country === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+              <div class="field"><label for="i_country">Country</label><select id="i_country" name="country">${['Kenya'].map((c) => `<option ${l && l.country === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
               <div class="field"><label for="i_region">Region / county</label><input id="i_region" name="region" value="${val('region')}"></div>
               <div class="field"><label for="i_town">Town</label><input id="i_town" name="town" value="${val('town')}"></div>
             </div>

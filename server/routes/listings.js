@@ -306,7 +306,7 @@ router.post('/:id/site-check', requireRole('lender'), requireVerifiedEmail, hand
 router.get('/:id', async (req, res) => {
   const l = await getListing(req.params.id);
   const canSeeUnpublished = req.user && l && (req.user.id === l.owner_id || req.user.role === 'admin');
-  const hidden = l && v.PAUSED_COUNTRIES.includes(l.country);
+  const hidden = l && !v.COUNTRIES.includes(l.country);
   if (!l || ((l.status !== 'verified' || hidden) && !canSeeUnpublished)) return res.status(404).json({ error: 'Listing not found.' });
   const [, out, saved] = await Promise.all([
     !req.user || req.user.id !== l.owner_id ? db.run('UPDATE listings SET views = views + 1 WHERE id = ?', l.id) : null,

@@ -767,9 +767,10 @@ describe('installable app (Play Store wrapper)', () => {
   });
 });
 
-describe('Rwanda is paused', () => {
+describe('Kenya is the only country', () => {
   test('new listings in Rwanda are refused', async () => {
-    const r = await listingForm(lender.post('/api/listings'), { country: 'Rwanda' }).expect(400);
+    for (const c of ['Rwanda', 'Uganda']) await listingForm(lender.post('/api/listings'), { country: c }).expect(400);
+    const r = await listingForm(lender.post('/api/listings'), { country: 'Tanzania' }).expect(400);
     assert.match(r.body.error, /only listing land in Kenya/);
   });
   test('existing Rwanda listings disappear from search, page source, sitemap and llms.txt', async () => {
