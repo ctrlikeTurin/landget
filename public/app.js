@@ -809,6 +809,10 @@
     try { await loadGis(); } catch { $('.google-block').remove(); return; }
     window.google.accounts.id.initialize({
       client_id: state.meta.google_client_id,
+      // Use the browser's own floating sign-in sheet instead of opening a separate Google window (essential inside the Android app).
+      use_fedcm_for_button: true,
+      use_fedcm_for_prompt: true,
+      button_auto_select: false,
       callback: async ({ credential }) => {
         try {
           const r = await api('/auth/google', { method: 'POST', body: { credential, role: getRole() } });
