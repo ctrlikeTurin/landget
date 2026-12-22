@@ -709,3 +709,27 @@ h1, h2, h3 { text-wrap: balance; }
 
 .chips { scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
+
+/* ---- loading screens ---- */
+.progress-bar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 3000; background: var(--accent); transform: scaleX(0); transform-origin: left; opacity: 0; pointer-events: none; }
+.progress-bar.on { opacity: 1; transform: scaleX(.8); transition: transform 6s cubic-bezier(.1, .7, .2, 1); }
+.progress-bar.done { transform: scaleX(1); opacity: 0; transition: transform .2s, opacity .4s .2s; }
+.sk-title { height: 32px; width: min(320px, 70%); margin-bottom: var(--sp-6); }
+.sk-line { height: 14px; margin: var(--sp-3) 0; border-radius: var(--r-sm); }
+.sk-line.w40 { width: 40%; } .sk-line.w60 { width: 60%; } .sk-line.w80 { width: 80%; } .sk-line.w90 { width: 90%; }
+.sk-photo { aspect-ratio: 4 / 3; width: 100%; margin-bottom: var(--sp-2); }
+.sk-photo.big { aspect-ratio: 16 / 10; margin-bottom: var(--sp-5); }
+.sk-grid, .results:has(.sk-card) { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-7) var(--sp-5); }
+.sk-card { padding-bottom: var(--sp-3); }
+.sk-row { display: flex; gap: var(--sp-4); align-items: center; padding: var(--sp-3) 0; border-bottom: 1px solid var(--border); }
+.sk-row > div:last-child { flex: 1; }
+.sk-thumb { flex: none; width: 72px; height: 72px; }
+.sk-detail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--sp-8); }
+.sk-panel { height: 280px; }
+@media (max-width: 760px) { .sk-detail { grid-template-columns: 1fr; gap: var(--sp-5); } .sk-panel { height: 160px; } }
+/* photos shimmer until they arrive */
+.fig img, .gallery .main, .thumbs img { background: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) { .skeleton, .fig img, .gallery .main, .thumbs img { animation: none; } .progress-bar.on { transition: none; } }
+/* skeleton shapes need to read against the tinted page behind them */
+.skeleton { background: linear-gradient(90deg, color-mix(in srgb, var(--text) 9%, var(--surface)), color-mix(in srgb, var(--text) 4%, var(--surface)), color-mix(in srgb, var(--text) 9%, var(--surface))); background-size: 200% 100%; }
+.sk-grid > .sk-card, .sk-row, .sk-detail > div { background: color-mix(in srgb, var(--surface) 70%, transparent); }

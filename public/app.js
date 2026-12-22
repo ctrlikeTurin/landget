@@ -17,9 +17,12 @@
   async function api(url, opts = {}) {
     const o = { credentials: 'same-origin', headers: {}, ...opts };
     if (o.body && !(o.body instanceof FormData)) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
-    let r;
-    try { r = await fetch(`/api${url}`, o); } catch { throw new Error(t('offline')); }
-    const data = await r.json().catch(() => ({}));
+    let r; let data;
+    progress.start();
+    try {
+      try { r = await fetch(`/api${url}`, o); } catch { throw new Error(t('offline')); }
+      data = await r.json().catch(() => ({}));
+    } finally { progress.end(); }
     if (r.status === 401 && state.user && !url.startsWith('/auth/')) {
       // The cookie expired while the page was open: send them to log in and bring them back here.
       state.user = null; sessionStorage.setItem('ll_next', path()); renderNav(); toast(t('session_expired')); go('#/login');
@@ -71,7 +74,29 @@
   const capText = (l) => `${sizeText(l)} of ${String(t(l.land_type)).toLowerCase()} land in ${l.town || l.region || l.country || 'Kenya'}`;
   const photoFig = (src, l, { cls = '', caption = capText(l), size = '' } = {}) => `<figure class="fig ${cls}"><img src="${esc(src)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" ${size}><figcaption>${esc(caption)}</figcaption></figure>`;
   const coverImg = (l, cls = '', cap = true) => (l.cover ? (cap ? photoFig(l.cover, l, { size: 'width="400" height="300"' }) : `<img src="${esc(l.cover)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" width="400" height="300" class="${cls}">`) : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
-  const loading = () => `<div class="empty"><span class="spinner"></span> ${esc(t('loading'))}</div>`;
+  // Loading screens: grey shapes in the layout of the page that is coming, so nothing jumps when it arrives.
+  const sk = (cls = '', style = '') => `<div class="skeleton ${cls}"${style ? ` style="${style}"` : ''}></div>`;
+  const skCards = (n = 6) => `<div class="sk-grid">${Array.from({ length: n }, () => `<div class="sk-card">${sk('sk-photo')}${sk('sk-line w60')}${sk('sk-line w80')}${sk('sk-line w40')}</div>`).join('')}</div>`;
+  const skRows = (n = 4) => Array.from({ length: n }, () => `<div class="sk-row">${sk('sk-thumb')}<div>${sk('sk-line w60')}${sk('sk-line w90')}</div></div>`).join('');
+  const SKELETONS = {
+    cards: () => `<div class="page">${sk('sk-title')}${skCards()}</div>`,
+    detail: () => `<div class="page sk-detail"><div>${sk('sk-photo big')}${sk('sk-line w80')}${sk('sk-line w60')}${sk('sk-line w90')}</div><div>${sk('sk-panel')}</div></div>`,
+    rows: () => `<div class="page">${sk('sk-title')}${skRows()}</div>`,
+    page: () => `<div class="page">${sk('sk-title')}${sk('sk-line w90')}${sk('sk-line w80')}${sk('sk-line w60')}${sk('sk-line w90')}</div>`,
+  };
+  const loading = (kind) => `<div role="status" aria-busy="true"><span class="sr-only">${esc(t('loading'))}</span>${kind ? SKELETONS[kind]() : `<div class="page">${sk('sk-title')}${skRows(3)}</div>`}</div>`;
+  const skeletonFor = (hash) => (/^#\/listing\/\d+$/.test(hash) ? 'detail' : /^#\/(saved|dashboard)$/.test(hash) ? 'cards' : /^#\/(inbox|requests|notifications|admin)/.test(hash) ? 'rows' : /^#\/?$/.test(hash) ? null : 'page');
+
+  // A thin bar across the top while anything is loading.
+  const progress = (() => {
+    const el = document.createElement('div'); el.className = 'progress-bar'; el.setAttribute('aria-hidden', 'true');
+    document.body.prepend(el);
+    let n = 0;
+    return {
+      start() { if (n++ === 0) { el.className = 'progress-bar'; void el.offsetWidth; el.classList.add('on'); } },
+      end() { if (n > 0 && --n === 0) { el.classList.remove('on'); el.classList.add('done'); } },
+    };
+  })();
   const empty = (title, hint = '') => `<div class="empty"><svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path fill="currentColor" d="M3 20h18L14 8l-4 6-2-3z"/></svg><h1 class="empty-title">${esc(title)}</h1>${hint ? `<p class="small">${esc(hint)}</p>` : ''}</div>`;
   const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   // Minimal, safe markdown for chat replies: escape first, then bold/italics/bullets.
@@ -252,7 +277,8 @@
       // Sellers can't reach the listing forms until their email is verified.
       if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { go('#/verify'); return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
-      main.innerHTML = loading();
+      const kind = skeletonFor(hash);
+      if (kind) main.innerHTML = loading(kind);
       try { await fn(m); } catch (e) { const gone = e.status === 404; document.title = `${gone ? t('not_found') : e.message} · FarmAnswer`; main.innerHTML = `<div class="page">${empty(gone ? t('not_found') : e.message, gone ? t('not_found_hint') : '')}<p class="center">${gone ? `<a class="btn" href="#/">${esc(t('back_to_listings'))}</a>` : `<button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button>`}</p></div>`; $('#retryBtn')?.addEventListener('click', route); }
       applyI18n(main);
       const h1 = $('h1', main);
@@ -420,7 +446,7 @@
       const active = Object.entries(browseState.filters).filter(([k, v]) => v && k !== 'sort').length;
       $('#filterCount').textContent = active ? `(${active})` : '';
       $('#nearBtn').setAttribute('aria-pressed', !!browseState.near);
-      $('#results').innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton" style="height:116px"></div>').join('');
+      $('#results').innerHTML = Array.from({ length: 6 }, () => `<div class="sk-card">${sk('sk-photo')}${sk('sk-line w60')}${sk('sk-line w80')}${sk('sk-line w40')}</div>`).join('');
       let data;
       try { data = await api(`/listings?${params}`); } catch (e) { if (alive && my === seq) $('#results').innerHTML = empty(e.message); return; }
       if (!alive || my !== seq) return; // left the page, or a newer search started
