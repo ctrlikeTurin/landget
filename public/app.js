@@ -1498,6 +1498,40 @@
     chatLog.scrollTop = chatLog.scrollHeight;
   });
 
+  // ---------- install prompt ----------
+  // Shows a small bar when the browser says the site can be installed, and removes it once it is (or if it is already running as an app).
+  const installBar = (() => {
+    const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+    const KEY = 'll_install_dismissed';
+    const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 7 * 864e5; } catch { return false; } };
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
+    let deferred = null; let el = null;
+    function hide(remember) {
+      if (el) { el.remove(); el = null; }
+      if (remember) { try { localStorage.setItem(KEY, String(Date.now())); } catch { /* ignore */ } }
+    }
+    function show() {
+      if (el || standalone() || dismissed()) return;
+      el = document.createElement('div');
+      el.className = 'install-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', t('install_title'));
+      el.innerHTML = `<span class="install-ico" aria-hidden="true"></span><div><strong>${esc(t('install_title'))}</strong><span>${esc(deferred ? t('install_text') : t('install_ios'))}</span></div>${deferred ? `<button type="button" class="btn primary small" data-i="go">${esc(t('install_btn'))}</button>` : ''}<button type="button" class="btn small" data-i="no">${esc(t('not_now'))}</button>`;
+      el.addEventListener('click', async (e) => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.i === 'no') return hide(true);
+        if (!deferred) return;
+        deferred.prompt();
+        const { outcome } = await deferred.userChoice.catch(() => ({}));
+        deferred = null;
+        hide(outcome !== 'accepted'); // accepted: gone for good via appinstalled
+      });
+      document.body.appendChild(el);
+    }
+    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; setTimeout(show, 3000); });
+    addEventListener('appinstalled', () => { deferred = null; hide(false); });
+    if (ios && !standalone()) setTimeout(show, 4000); // iPhones have no install event, so explain the manual steps
+    return { hide };
+  })();
+
   // ---------- boot ----------
   (async () => {
     applyI18n();
