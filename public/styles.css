@@ -632,3 +632,37 @@ body.is-home:not(.scrolled) .map-toggle { display: none; }
 .popup-card .fig figcaption { color: #52605a; margin-top: var(--sp-1); }
 .photo-strip figure { width: 96px; }
 .photo-strip figcaption { margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
+
+/* ---- front page hero: one gold accent, one frosted card, plain links ---- */
+:root { --gold: #f2b24a; --on-gold: #1c211b; }
+h1, h2, h3 { text-wrap: balance; }
+.landing .hero h1 { font-size: clamp(2.5rem, 6.2vw, 4.5rem); line-height: 1.02; letter-spacing: -.01em; }
+.landing .hero { max-width: 760px; }
+.landing .hero p { max-width: 52ch; font-size: var(--fs-lg); line-height: 1.45; color: rgba(255,255,255,.92); }
+.landing .hero-band { position: relative; padding-top: calc(var(--hero-pad) + var(--sp-6)); }
+.hero-corners { position: absolute; top: var(--sp-5); left: 0; right: 0; display: flex; justify-content: space-between; font-size: var(--fs-xs); letter-spacing: .04em; color: rgba(255,255,255,.78); }
+.browse:not(.landing) .hero-corners, .browse:not(.landing) .glass-card { display: none; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); align-items: end; }
+@media (min-width: 1000px) { .landing .hero-grid { grid-template-columns: minmax(0, 1fr) 340px; } }
+@media (max-width: 999px) { .glass-card { display: none; } }
+/* the main button is the only gold thing on the page */
+.landing .searchbar form .btn.primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
+.landing .searchbar form .btn.primary:hover { background: #f7c46b; border-color: #f7c46b; }
+/* secondary actions on the hero are plain links, not a row of buttons */
+.landing .searchbar .row .btn, .landing .searchbar .row .hero-link { background: none; border-color: transparent; color: #fff; text-decoration: underline; text-underline-offset: 4px; min-height: 36px; padding: 0 var(--sp-2); }
+.landing .searchbar .row .btn:hover, .landing .searchbar .row .hero-link:hover { background: none; text-decoration-thickness: 2px; }
+.landing .searchbar .row .btn[aria-pressed="true"] { background: none; color: var(--gold); border-color: transparent; }
+.landing .searchbar .row { align-items: center; gap: var(--sp-2) var(--sp-3); }
+.hero-link { display: inline-flex; align-items: center; font-size: var(--fs-sm); font-weight: 500; }
+/* frosted glass: used here and nowhere else */
+.glass-card { padding: var(--sp-6); color: #fff; background: rgba(14, 20, 14, .42); border: 1px solid rgba(255, 255, 255, .22); border-radius: var(--r); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass-card { background: rgba(14, 20, 14, .78); } }
+.glass-kicker { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); letter-spacing: .04em; color: rgba(255,255,255,.78); }
+.glass-card h2 { margin: 0 0 var(--sp-4); font-size: var(--fs-lg); line-height: 1.25; }
+.glass-card h2 a { color: #fff; text-decoration: none; }
+.glass-stats { display: grid; gap: var(--sp-3); margin: 0 0 var(--sp-5); }
+.glass-stats > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid rgba(255,255,255,.2); }
+.glass-stats dt { color: rgba(255,255,255,.78); font-size: var(--fs-sm); }
+.glass-stats dd { margin: 0; font-weight: 600; text-align: right; font-size: var(--fs-sm); }
+.glass-link { color: var(--gold); font-weight: 600; text-underline-offset: 4px; }
+.bg video { transform-origin: 70% 60%; will-change: transform; }

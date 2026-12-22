@@ -4,7 +4,8 @@ window.I18N = {
   en: {
     brand: 'FarmAnswer',
     tagline: 'Find land to lease, buy or farm in partnership',
-    hero_sub: 'Farms, plots and grazing land in Kenya and Rwanda',
+    hero_sub: 'Checked land in Kenya and Rwanda. A person reviews the title deed and owner ID before a listing gets its badge.',
+    how_checks: 'How the checks work',
     newest_land: 'Newest land', result_one: '1 listing', see_all: 'See all {n} listings', by_type: 'Browse by type of land',
     sell_title: 'Have land to offer?', sell_text: 'List it for lease, sale or partnership. We check the title deed before it goes live.', add_listing: 'Add a listing',
     browse: 'Browse', saved: 'Saved', inbox: 'Inbox', requests: 'Requests', send_request: 'Send a request', dashboard: 'My listings', admin: 'Admin',
@@ -42,7 +43,8 @@ window.I18N = {
   // admin, verification) fall back to English. Have a native speaker review before relying on it.
   sw: {
     tagline: 'Pata ardhi ya kukodisha, kununua au kulima kwa ushirikiano',
-    hero_sub: 'Mashamba, viwanja na ardhi ya malisho nchini Kenya na Rwanda',
+    hero_sub: 'Ardhi iliyokaguliwa nchini Kenya na Rwanda. Mtu hukagua hati ya umiliki na kitambulisho cha mmiliki kabla orodha haijapata alama.',
+    how_checks: 'Jinsi ukaguzi unavyofanya kazi',
     newest_land: 'Ardhi mpya', result_one: 'Tangazo 1', see_all: 'Ona matangazo yote {n}', by_type: 'Tafuta kwa aina ya ardhi',
     sell_title: 'Una ardhi ya kutoa?', sell_text: 'Itangaze kwa kukodisha, kuuza au ushirikiano. Tunakagua hati ya umiliki kabla ya kuchapisha.', add_listing: 'Weka tangazo',
     browse: 'Ardhi', saved: 'Zilizohifadhiwa', inbox: 'Ujumbe', requests: 'Maombi', send_request: 'Tuma ombi', dashboard: 'Matangazo yangu', admin: 'Msimamizi',

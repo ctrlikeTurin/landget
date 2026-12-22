@@ -131,6 +131,14 @@
       video.play().catch(() => { /* autoplay blocked: the gradient shows instead */ });
     } else video.pause();
   }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let pending = false;
+    addEventListener('scroll', () => {
+      if (pending || !document.body.classList.contains('is-home')) return;
+      pending = true;
+      requestAnimationFrame(() => { video.style.transform = `scale(${(1 + Math.min(scrollY, 600) / 600 * 0.1).toFixed(3)})`; pending = false; });
+    }, { passive: true });
+  }
   video.muted = true;
   video.loop = true;
 
@@ -281,12 +289,27 @@
   const browseState = { q: '', filters: {}, near: null };
   try { Object.assign(browseState, JSON.parse(sessionStorage.getItem('ll_browse') || '{}')); } catch { /* ignore */ }
 
+  // The numbers in the hero come from the newest listing and the real total, never from copy.
+  function heroExtras(data) {
+    const count = $('#heroCount');
+    if (count) count.textContent = `${num(data.total)} ${data.total === 1 ? 'listing' : 'listings'}`;
+    const card = $('#heroCard'); const l = data.results && data.results[0];
+    if (!card) return;
+    if (!l) { card.classList.add('hidden'); return; }
+    card.innerHTML = `<p class="glass-kicker">${l.example ? 'Example listing' : 'Newest verified listing'}</p>
+      <h2><a href="#/listing/${l.id}">${esc(l.title)}</a></h2>
+      <dl class="glass-stats"><div><dt>Size</dt><dd>${esc(sizeText(l))}</dd></div><div><dt>Price</dt><dd>${esc(priceText(l))}</dd></div><div><dt>Checked</dt><dd>${l.example ? 'Not a real offer' : `Level ${Number(l.verification_level) || 0} of 3`}</dd></div></dl>
+      <a class="glass-link" href="#/listing/${l.id}">See this listing</a>`;
+    card.classList.remove('hidden');
+  }
   async function viewBrowse() {
     const m = state.meta;
     const opt = (list, label = (x) => t(x)) => `<option value="">${esc(t('any'))}</option>` + list.map((x) => `<option value="${esc(x)}">${esc(label(x))}</option>`).join('');
     main.innerHTML = `
       <div class="browse" id="browse">
         <div class="hero-band" id="heroBand">
+          <div class="hero-corners" aria-hidden="true"><span>Kenya · Rwanda</span><span id="heroCount"></span></div>
+          <div class="hero-grid"><div class="hero-main">
           <header class="hero"><h1>${esc(t('tagline'))}</h1><p>${esc(t('hero_sub'))}</p></header>
           <div class="searchbar">
             <form id="searchForm" role="search">
@@ -300,8 +323,11 @@
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
               <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">${icon('pin', 16)} ${esc(t('near_me'))}</button>
               <button class="btn small" type="button" id="clearBtn">${esc(t('clear'))}</button>
+              <a class="hero-link" href="#/about">${esc(t('how_checks'))}</a>
             </div>
           </div>
+          </div>
+          <aside class="glass-card hidden" id="heroCard" aria-label="Newest listing"></aside></div>
         </div>
           <div class="chips" id="chips" role="group" aria-label="${esc(t('land_type'))}">${['', ...m.land_types].map((x) => `<button type="button" class="chip" data-type="${esc(x)}">${esc(x ? t(x) : t('any'))}</button>`).join('')}</div>
           <form class="filters" id="filters" aria-label="${esc(t('filters'))}">
@@ -391,6 +417,7 @@
       $('#count').textContent = landing ? t('newest_land') : t(data.total === 1 ? 'result_one' : 'results', { n: data.total });
       if (landing) {
         drawTiles(data);
+        heroExtras(data);
         $('#seeAll').textContent = t('see_all', { n: data.total });
         $('#seeAll').classList.toggle('hidden', data.total <= 6);
       }
