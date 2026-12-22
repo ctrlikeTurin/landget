@@ -643,7 +643,8 @@ h1, h2, h3 { text-wrap: balance; }
 .browse:not(.landing) .hero-corners, .browse:not(.landing) .glass-card { display: none; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); align-items: end; }
 @media (min-width: 1000px) { .landing .hero-grid { grid-template-columns: minmax(0, 1fr) 340px; } }
-@media (max-width: 999px) { .glass-card { display: none; } }
+@media (max-width: 999px) { .hero-grid { gap: var(--sp-6); } .glass-card { padding: var(--sp-5); } }
+@media (max-width: 760px) { .hero-corners { top: var(--sp-4); } .landing .hero-band { padding-top: calc(var(--hero-pad) + var(--sp-4)); } .landing .hero h1 { font-size: clamp(2.1rem, 9vw, 2.75rem); } }
 /* the main button is the only gold thing on the page */
 .landing .searchbar form .btn.primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 700; }
 .landing .searchbar form .btn.primary:hover { background: #f7c46b; border-color: #f7c46b; }
