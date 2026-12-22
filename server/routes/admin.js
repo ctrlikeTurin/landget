@@ -188,7 +188,7 @@ router.post('/listings/:id/level', async (req, res) => {
   if (!Number.isInteger(level)) throw new v.ValidationError('Level must be 1, 2 or 3.');
   const ref = v.str(req.body.title_search_ref, 'Title search reference', { max: 200 }) || l.title_search_ref;
   const note = v.str(req.body.site_visit_note, 'Site visit note', { max: 1000 }) || l.site_visit_note;
-  if (level >= 2 && !ref) throw new v.ValidationError('Enter the official title search reference (Ardhisasa / NLA / Irembo) to confirm level 2.');
+  if (level >= 2 && !ref) throw new v.ValidationError('Enter the official title search reference (Ardhisasa) to confirm level 2.');
   if (level >= 3 && !note) throw new v.ValidationError('Describe the site visit (who visited, when, what was checked) to confirm level 3.');
   await db.run('UPDATE listings SET verification_level = ?, title_search_ref = ?, site_visit_note = ? WHERE id = ?', level, ref || null, note || null, l.id);
   if (level > (l.verification_level || 0)) {

@@ -256,7 +256,7 @@
       try { await fn(m); } catch (e) { const gone = e.status === 404; document.title = `${gone ? t('not_found') : e.message} · FarmAnswer`; main.innerHTML = `<div class="page">${empty(gone ? t('not_found') : e.message, gone ? t('not_found_hint') : '')}<p class="center">${gone ? `<a class="btn" href="#/">${esc(t('back_to_listings'))}</a>` : `<button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button>`}</p></div>`; $('#retryBtn')?.addEventListener('click', route); }
       applyI18n(main);
       const h1 = $('h1', main);
-      document.title = /^#?\/?$/.test(hash) || !h1 ? 'FarmAnswer: land to lease, buy or farm in Kenya and Rwanda' : `${h1.textContent.trim()} · FarmAnswer`;
+      document.title = /^#?\/?$/.test(hash) || !h1 ? 'FarmAnswer: land to lease, buy or farm in Kenya' : `${h1.textContent.trim()} · FarmAnswer`;
       if (!/^#?\/?$/.test(hash)) scrollTo(0, 0);
       main.focus({ preventScroll: true });
       return;
@@ -318,7 +318,7 @@
     main.innerHTML = `
       <div class="browse" id="browse">
         <div class="hero-band" id="heroBand">
-          <div class="hero-corners" aria-hidden="true"><span>Kenya · Rwanda</span><span id="heroCount"></span></div>
+          <div class="hero-corners" aria-hidden="true"><span>Kenya</span><span id="heroCount"></span></div>
           <div class="hero-grid"><div class="hero-main">
           <header class="hero"><h1>${esc(t('tagline'))}</h1><p>${esc(t('hero_sub'))}</p></header>
           <div class="searchbar">
@@ -348,7 +348,7 @@
               <div class="field"><label for="f_price_max">${esc(t('price'))} ${esc(t('max'))}</label><input id="f_price_max" name="price_max" type="number" min="0" inputmode="numeric"></div>
               <div class="field"><label for="f_size_min">${esc(t('size_acres'))} ${esc(t('min'))}</label><input id="f_size_min" name="size_min" type="number" min="0" step="any" inputmode="decimal"></div>
               <div class="field"><label for="f_size_max">${esc(t('size_acres'))} ${esc(t('max'))}</label><input id="f_size_max" name="size_max" type="number" min="0" step="any" inputmode="decimal"></div>
-              <div class="field"><label for="f_region">${esc(t('region'))}</label><input id="f_region" name="region" placeholder="e.g. Nakuru, Kigali"></div>
+              <div class="field"><label for="f_region">${esc(t('region'))}</label><input id="f_region" name="region" placeholder="e.g. Nakuru, Eldoret"></div>
               <div class="field"><label for="f_duration">${esc(t('duration'))}</label><input id="f_duration" name="duration_months" type="number" min="1" inputmode="numeric" placeholder="e.g. 24"></div>
             </div>
             <button class="btn primary small" type="submit">${esc(t('search'))}</button>
@@ -703,7 +703,7 @@
     const level = l.verification_level || 0;
     const steps = [
       ['Documents checked', 'Title deed and owner ID reviewed by FarmAnswer'],
-      ['Title search confirmed', 'Official search (Ardhisasa / NLA / Irembo) confirms the owner'],
+      ['Title search confirmed', 'Official search (Ardhisasa) confirms the owner'],
       ['Site visit confirmed', 'A FarmAnswer agent visited the land'],
     ];
     return `
@@ -1056,7 +1056,7 @@
 
           <fieldset><legend>Location</legend>
             <div class="grid3">
-              <div class="field"><label for="i_country">Country</label><select id="i_country" name="country">${['Kenya', 'Rwanda', 'Uganda', 'Tanzania'].map((c) => `<option ${l && l.country === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+              <div class="field"><label for="i_country">Country</label><select id="i_country" name="country">${['Kenya', 'Uganda', 'Tanzania'].map((c) => `<option ${l && l.country === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
               <div class="field"><label for="i_region">Region / county</label><input id="i_region" name="region" value="${val('region')}"></div>
               <div class="field"><label for="i_town">Town</label><input id="i_town" name="town" value="${val('town')}"></div>
             </div>
@@ -1102,7 +1102,7 @@
 
           <fieldset><legend>Verification documents (private)</legend>
             <p class="hint">Only you and FarmAnswer admins can see these. Your ID is never shown to customers.</p>
-            <div class="field"><label for="i_deed_number">Title deed number (optional)</label><input id="i_deed_number" name="deed_number" maxlength="60" value="${val('deed_number')}" placeholder="e.g. NAKURU/BAHATI/1123 or the Rwanda UPI"><span class="hint">Used to detect duplicate listings of the same land.</span></div>
+            <div class="field"><label for="i_deed_number">Title deed number (optional)</label><input id="i_deed_number" name="deed_number" maxlength="60" value="${val('deed_number')}" placeholder="e.g. NAKURU/BAHATI/1123"><span class="hint">Used to detect duplicate listings of the same land.</span></div>
             <div class="grid2">
               <div class="field"><label for="i_deed">Title deed ${l && l.has_deed ? '(uploaded ✓, replace)' : ''}</label><input id="i_deed" name="deed" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><span class="hint">PDF or image, up to 10MB.</span></div>
               <div class="field"><label for="i_id">National ID or passport ${l && l.has_id ? '(uploaded ✓, replace)' : ''}</label><input id="i_id" name="id_doc" type="file" accept="application/pdf,image/jpeg,image/png,image/webp"><span class="hint">PDF or image, up to 10MB.</span></div>
@@ -1142,7 +1142,7 @@
       const q = $('#i_addr').value.trim(); if (!q) return;
       $('#addrBtn').disabled = true;
       try {
-        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ke,rw,ug,tz&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ke,ug,tz&q=${encodeURIComponent(q)}`, { headers: { 'Accept-Language': 'en' } });
         const [hit] = await r.json();
         if (!hit) toast('Place not found. Try a nearby town, or click on the map.'); else setPin(+hit.lat, +hit.lon, 14);
       } catch { toast('Address search is unavailable. Click on the map instead.'); } finally { $('#addrBtn').disabled = false; }
@@ -1384,16 +1384,16 @@
   }
 
   // ---------- about, terms, privacy ----------
-  // Written to match what the app actually does today. Have a lawyer in Kenya or Rwanda review
+  // Written to match what the app actually does today. Have a lawyer in Kenya review
   // the Terms and Privacy pages before relying on them.
   const PAGES = {
     about: ['How FarmAnswer works', `
-      <p>FarmAnswer is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya and Rwanda.</p>
+      <p>FarmAnswer is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya.</p>
       <h2>What "checked" means</h2>
       <p>A listing only appears once an administrator has looked at the title deed and the owner's ID. The badge on each listing says how far the checking went:</p>
       <ol>
         <li><strong>Docs checked.</strong> The deed and ID were reviewed, and no other listing uses the same deed number.</li>
-        <li><strong>Title confirmed.</strong> An official title search (Ardhisasa in Kenya, NLA or Irembo in Rwanda) confirmed the owner. The search reference is recorded.</li>
+        <li><strong>Title confirmed.</strong> An official title search (Ardhisasa or the county land registry in Kenya) confirmed the owner. The search reference is recorded.</li>
         <li><strong>Site visited.</strong> Someone from FarmAnswer visited the land.</li>
       </ol>
       <p>Separately, an owner can photograph the land on site. The phone's GPS position must be within 300 metres of the map pin, and the badge says so. Editing a live listing sends it back for checking.</p>

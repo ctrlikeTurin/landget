@@ -1,6 +1,6 @@
 # FarmAnswer
 
-A marketplace where landowners list land for **lease, sale or partnership** and customers search, view and negotiate for it. It is built for Kenya and Rwanda and works mobile-first, so it can be wrapped as a mobile app later (Capacitor, or a PWA wrapper).
+A marketplace where landowners list land for **lease, sale or partnership** and customers search, view and negotiate for it. It is built for Kenya and works mobile-first, so it can be wrapped as a mobile app later (Capacitor, or a PWA wrapper).
 
 - **Backend:** Node.js + Express 5, PostgreSQL/Supabase in production or SQLite locally (better-sqlite3), bcryptjs, JWT in an httpOnly cookie, multer, helmet, express-rate-limit
 - **Frontend:** plain HTML/CSS/JS single-page app (no build step), Leaflet + OpenStreetMap, Esri World Imagery satellite toggle, marker clustering

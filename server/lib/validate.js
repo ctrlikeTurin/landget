@@ -6,6 +6,8 @@ const LISTING_TYPES = ['lease', 'sale', 'partnership'];
 const SIZE_UNITS = { acres: 1, hectares: 2.47105, sqm: 0.000247105 };
 const PRICE_UNITS = ['month', 'year', 'season', 'total'];
 const DURATION_UNITS = ['months', 'years'];
+// Countries paused for now. Their listings stay in the database but are hidden everywhere and cannot be created.
+const PAUSED_COUNTRIES = ['Rwanda'];
 const CURRENCIES = ['KES', 'RWF', 'USD', 'UGX', 'TZS'];
 const PERMITTED = ['crop farming', 'livestock', 'building', 'horticulture', 'poultry', 'agroforestry', 'storage', 'commercial use', 'solar farm', 'beekeeping'];
 const PROHIBITED = ['mining', 'sub-leasing', 'felling trees', 'dumping', 'quarrying', 'permanent structures', 'chemical spraying', 'hunting'];
@@ -82,7 +84,7 @@ function listingInput(b) {
     duration_max: dMax,
     duration_unit: oneOf(b.duration_unit, 'Duration unit', DURATION_UNITS, false),
     available_from: str(b.available_from, 'Available from', { max: 10 }) || null,
-    country: str(b.country, 'Country', { min: 2, max: 60, required: true }),
+    country: paused(str(b.country, 'Country', { min: 2, max: 60, required: true })),
     region: str(b.region, 'Region', { max: 80 }),
     town: str(b.town, 'Town', { max: 80 }),
     lat: num(b.lat, 'Latitude', { min: -90, max: 90 }),
@@ -99,7 +101,13 @@ function listingInput(b) {
   };
 }
 
+const paused = (c) => {
+  if (PAUSED_COUNTRIES.some((p) => p.toLowerCase() === String(c).toLowerCase())) throw new ValidationError('FarmAnswer is only listing land in Kenya for now.');
+  return c;
+};
+
 module.exports = {
+  PAUSED_COUNTRIES,
   ValidationError, str, num, oneOf, bool, arr, email, listingInput,
   LAND_TYPES, LISTING_TYPES, SIZE_UNITS, PRICE_UNITS, DURATION_UNITS, CURRENCIES, PERMITTED, PROHIBITED, FEATURE_KEYS,
 };

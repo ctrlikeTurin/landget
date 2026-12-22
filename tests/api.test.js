@@ -766,3 +766,24 @@ describe('installable app (Play Store wrapper)', () => {
     delete process.env.ANDROID_SHA256;
   });
 });
+
+describe('Rwanda is paused', () => {
+  test('new listings in Rwanda are refused', async () => {
+    const r = await listingForm(lender.post('/api/listings'), { country: 'Rwanda' }).expect(400);
+    assert.match(r.body.error, /only listing land in Kenya/);
+  });
+  test('existing Rwanda listings disappear from search, page source, sitemap and llms.txt', async () => {
+    const row = await db.get("SELECT id, country FROM listings WHERE status = 'verified' LIMIT 1");
+    assert.ok(row, 'needs a verified listing');
+    const before = (await request(app).get('/api/listings')).body.total;
+    await db.run("UPDATE listings SET country = 'Rwanda' WHERE id = ?", row.id);
+    try {
+      assert.equal((await request(app).get('/api/listings')).body.total, before - 1);
+      await request(app).get(`/api/listings/${row.id}`).expect(404);
+      assert.ok(!(await request(app).get('/sitemap.xml')).text.includes(`/listing/${row.id}<`));
+      assert.ok(!(await request(app).get('/llms.txt')).text.includes(`/listing/${row.id})`));
+    } finally {
+      await db.run('UPDATE listings SET country = ? WHERE id = ?', row.country, row.id);
+    }
+  });
+});

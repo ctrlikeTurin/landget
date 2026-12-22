@@ -49,7 +49,7 @@ function render(subject, text, opts = {}) {
 <h1 style="margin:0 0 18px;font:700 22px/1.3 ${FONT};color:#1c2a21">${esc(subject)}</h1>
 ${blocks.join('\n')}
 </td></tr>
-<tr><td style="padding:16px 8px;text-align:center;font-size:12px;line-height:1.5;color:#8a978e">FarmAnswer · Land to lease, buy or farm in partnership in Kenya and Rwanda</td></tr>
+<tr><td style="padding:16px 8px;text-align:center;font-size:12px;line-height:1.5;color:#8a978e">FarmAnswer · Land to lease, buy or farm in partnership in Kenya</td></tr>
 </table></td></tr></table></body></html>`;
 }
  // filled in tests only

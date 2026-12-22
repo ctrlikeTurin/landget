@@ -4,7 +4,7 @@ window.I18N = {
   en: {
     brand: 'FarmAnswer',
     tagline: 'Find land to lease, buy or farm in partnership',
-    hero_sub: 'Checked land in Kenya and Rwanda. A person reviews the title deed and owner ID before a listing gets its badge.',
+    hero_sub: 'Checked land in Kenya. A person reviews the title deed and owner ID before a listing gets its badge.',
     how_checks: 'How the checks work',
     install_title: 'Install FarmAnswer',
     install_text: 'Add it to your home screen to open it like an app.',
@@ -48,7 +48,7 @@ window.I18N = {
   // admin, verification) fall back to English. Have a native speaker review before relying on it.
   sw: {
     tagline: 'Pata ardhi ya kukodisha, kununua au kulima kwa ushirikiano',
-    hero_sub: 'Ardhi iliyokaguliwa nchini Kenya na Rwanda. Mtu hukagua hati ya umiliki na kitambulisho cha mmiliki kabla orodha haijapata alama.',
+    hero_sub: 'Ardhi iliyokaguliwa nchini Kenya. Mtu hukagua hati ya umiliki na kitambulisho cha mmiliki kabla orodha haijapata alama.',
     how_checks: 'Jinsi ukaguzi unavyofanya kazi',
     install_title: 'Weka FarmAnswer kwenye simu',
     install_text: 'Iweke kwenye skrini ya mwanzo ili ifunguke kama programu.',
