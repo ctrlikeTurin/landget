@@ -160,3 +160,14 @@ The code is ready for it: canonical links, the sitemap, `llms.txt` and emails al
 5. **Google Cloud → Credentials → your OAuth client**: add `https://yourdomain.com` under Authorised JavaScript origins, otherwise "Continue with Google" fails on the new domain. Also update the home page, privacy and terms links on the Branding page.
 6. **Brevo → Senders & domains**: add the domain and its DNS records (SPF/DKIM) so emails stop landing in spam, then set `MAIL_FROM` to e.g. `hello@yourdomain.com`.
 7. **Google Search Console**: add the domain and submit `https://yourdomain.com/sitemap.xml`.
+
+## Putting the app on Google Play
+
+The site is an installable web app (manifest, PNG icons, service worker). Google Play takes it as a Trusted Web Activity: a thin Android shell that opens the site full-screen.
+
+1. **Buy the domain first** (see the .com section) and set `APP_URL` on Render. The app is tied to its address.
+2. Create a Google Play Console developer account (one-time US$25, ID check). New personal accounts must run a closed test with 12 testers for 14 days before they can publish.
+3. Go to pwabuilder.com, enter the site address, choose Android, and set the package name (default `com.farmanswer.app`, permanent once published). Download the signed bundle (.aab) and the signing key. Keep the key safe; losing it means you cannot update the app.
+4. Upload the .aab in Play Console. Turn on Play App Signing and copy the **SHA-256 certificate fingerprint** from Setup > App signing.
+5. On Render set `ANDROID_SHA256` to that fingerprint (several allowed, comma separated) and, if you changed it, `ANDROID_PACKAGE`. The site then serves `/.well-known/assetlinks.json`, which removes the browser address bar inside the app.
+6. Fill in the store listing (description, screenshots, 512px icon from `public/icons/icon-512.png`, feature graphic 1024x500), the privacy policy link (`/privacy`), Data safety form and content rating, then submit.

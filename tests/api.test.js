@@ -745,3 +745,24 @@ describe('assistant: owners who want to list land', () => {
     });
   }
 });
+
+describe('installable app (Play Store wrapper)', () => {
+  test('manifest has PNG icons incl. maskable, and they exist', async () => {
+    const m = (await request(app).get('/manifest.webmanifest').expect(200)).body;
+    const sizes = m.icons.filter((i) => i.type === 'image/png').map((i) => i.sizes + (i.purpose === 'maskable' ? 'm' : ''));
+    assert.ok(sizes.includes('192x192') && sizes.includes('512x512') && sizes.includes('512x512m'));
+    for (const i of m.icons.filter((x) => x.type === 'image/png')) await request(app).get(i.src).expect(200).expect('Content-Type', /png/);
+  });
+  test('service worker and offline page are served', async () => {
+    await request(app).get('/sw.js').expect(200).expect('Content-Type', /javascript/);
+    await request(app).get('/offline.html').expect(200);
+  });
+  test('assetlinks.json appears only when a fingerprint is set', async () => {
+    delete process.env.ANDROID_SHA256;
+    await request(app).get('/.well-known/assetlinks.json').expect(404);
+    process.env.ANDROID_SHA256 = 'AA:BB';
+    const r = await request(app).get('/.well-known/assetlinks.json').expect(200);
+    assert.equal(r.body[0].target.sha256_cert_fingerprints[0], 'AA:BB');
+    delete process.env.ANDROID_SHA256;
+  });
+});

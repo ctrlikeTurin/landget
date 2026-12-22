@@ -100,6 +100,8 @@ app.get('/llms.txt', pages.llms(false));
 app.get('/llms-full.txt', pages.llms(true));
 app.get('/manifest.webmanifest', pages.manifest);
 app.get('/.well-known/security.txt', pages.securityTxt);
+app.get('/.well-known/assetlinks.json', pages.assetLinks);
+app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('application/javascript').sendFile(path.join(__dirname, '..', 'public', 'sw.js')));
 app.get('/sitemap.xml', pages.sitemap);
 app.get('/{*splat}', pages.servePage);
 

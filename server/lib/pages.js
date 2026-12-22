@@ -173,8 +173,23 @@ const llms = (full) => async (req, res, next) => {
 const manifest = (req, res) => res.type('application/manifest+json').set('Cache-Control', 'public, max-age=86400').send(JSON.stringify({
   name: 'FarmAnswer', short_name: 'FarmAnswer', description: 'Land to lease, buy or farm in partnership in Kenya and Rwanda.',
   start_url: '/', scope: '/', display: 'standalone', background_color: '#f5faf6', theme_color: '#1d7a37',
-  icons: [{ src: '/logo.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
+  id: '/', lang: 'en', orientation: 'portrait-primary', categories: ['business', 'lifestyle'],
+  icons: [
+    { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+  ],
+  shortcuts: [{ name: 'Add a listing', url: '/new' }, { name: 'My requests', url: '/requests' }],
 }));
+
+// Proves to Android that the Play Store app and this site belong together (Trusted Web Activity).
+// Needs ANDROID_SHA256 (the signing certificate fingerprint(s) from Play Console, comma separated).
+const assetLinks = (req, res) => {
+  const prints = (process.env.ANDROID_SHA256 || '').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!prints.length) return res.status(404).type('text/plain').send('Not found\n');
+  res.set('Cache-Control', 'public, max-age=3600').json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: process.env.ANDROID_PACKAGE || 'com.farmanswer.app', sha256_cert_fingerprints: prints } }]);
+};
 
 // RFC 9116. Only published when there is a contact address to put in it.
 const securityTxt = (req, res) => {
@@ -184,4 +199,4 @@ const securityTxt = (req, res) => {
   res.type('text/plain; charset=utf-8').send(`Contact: mailto:${e}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${origin(req)}/.well-known/security.txt\n`);
 };
 
-module.exports = { servePage, sitemap, robots, KNOWN, llms, manifest, securityTxt };
+module.exports = { servePage, sitemap, robots, KNOWN, llms, manifest, securityTxt, assetLinks };
