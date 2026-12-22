@@ -78,11 +78,11 @@ h1 { font-size: var(--fs-xl); } h2 { font-size: var(--fs-lg); } h3 { font-size: 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 svg { flex: 0 0 auto; }
 
-/* ---- header video: home page only, behind the hero band ---- */
-.bg { display: none; }
-body.is-home .bg { display: block; position: absolute; top: 0; left: 0; right: 0; height: var(--hero-h); z-index: -1; overflow: hidden; background: #2b3a2c; }
+/* ---- background video: fixed behind every page. Two layers sit on it: a dark shade that fades out as the home page scrolls, and a tint of the page colour that fades in, so text is always readable. ---- */
+.bg { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #2b3a2c; }
 .bg video { width: 100%; height: 100%; object-fit: cover; }
-.bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, rgba(14,20,14,.72), rgba(14,20,14,.35) 70%); }
+.bg::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to right, rgba(14,20,14,.72), rgba(14,20,14,.4) 70%); opacity: var(--shade, 0); }
+.bg::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: var(--tint, .8); }
 
 /* ---- top bar + navigation ---- */
 .topbar {
@@ -437,7 +437,6 @@ i.buyers { background: var(--series-buyer); }
 .searchbar form .btn { width: 44px; padding: 0; border-radius: 50%; }
 .landing #clearBtn, .landing .chips, .landing #sort { display: none; }
 .landing .result-head { justify-content: center; margin: var(--sp-10) 0 var(--sp-6); }
-body.is-home .bg::after { background: rgba(14,20,14,.5); }
 #landing > section { margin-top: var(--sp-14); }
 #typesTitle { text-align: center; margin-bottom: var(--sp-6); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-3); }

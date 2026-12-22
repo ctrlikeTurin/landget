@@ -125,20 +125,29 @@
   const video = $('#bgVideo');
   const clipUrl = () => `/media/sunset${innerWidth <= 760 ? '-360' : ''}.mp4`; // smaller file on phones
   let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || ''));
+  const bgEl = $('.bg');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The home page starts with the clip bare and dark under the headline, then settles into the same tint every other page has.
+  function syncBg() {
+    const home = document.body.classList.contains('is-home');
+    const p = home ? Math.min(scrollY / 420, 1) : 1;
+    bgEl.style.setProperty('--tint', (0.8 * p).toFixed(3));
+    bgEl.style.setProperty('--shade', home ? (1 - p).toFixed(3) : '0');
+    video.style.transform = home && !calm ? `scale(${(1 + Math.min(scrollY, 600) / 600 * 0.1).toFixed(3)})` : '';
+  }
   function syncVideo() {
-    if (videoOn && document.body.classList.contains('is-home')) {
+    if (videoOn) {
       if (!video.src) video.src = clipUrl();
-      video.play().catch(() => { /* autoplay blocked: the gradient shows instead */ });
+      video.play().catch(() => { /* autoplay blocked: the dark green shows instead */ });
     } else video.pause();
+    syncBg();
   }
-  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    let pending = false;
-    addEventListener('scroll', () => {
-      if (pending || !document.body.classList.contains('is-home')) return;
-      pending = true;
-      requestAnimationFrame(() => { video.style.transform = `scale(${(1 + Math.min(scrollY, 600) / 600 * 0.1).toFixed(3)})`; pending = false; });
-    }, { passive: true });
-  }
+  let bgPending = false;
+  addEventListener('scroll', () => {
+    if (bgPending) return;
+    bgPending = true;
+    requestAnimationFrame(() => { syncBg(); bgPending = false; });
+  }, { passive: true });
   video.muted = true;
   video.loop = true;
 
