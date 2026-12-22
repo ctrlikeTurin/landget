@@ -593,7 +593,9 @@ body.is-home:not(.scrolled) .map-toggle { display: none; }
 }
 .summary dt::first-letter { text-transform: uppercase; }
 @media (max-width: 760px) { body:has(.inbox.has-thread) #chatFab { display: none; } }
-.google-block { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--sp-1); }
+.google-block { display: flex; flex-direction: column; align-items: center; margin-bottom: var(--sp-1); max-width: 100%; }
+.google-block #gbtn { max-width: 100%; overflow: hidden; }
+.google-block .or { align-self: stretch; }
 #gbtn { min-height: 44px; display: flex; justify-content: center; }
 .or { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-5) 0; color: var(--muted); font-size: var(--fs-sm); }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }

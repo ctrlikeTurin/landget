@@ -821,7 +821,7 @@
         } catch (err) { toast(err.message); }
       },
     });
-    window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.min(400, box.clientWidth || 400) });
+    window.google.accounts.id.renderButton(box, { theme: 'outline', size: 'large', text: 'continue_with', shape: 'rectangular', logo_alignment: 'left', width: Math.max(200, Math.min(400, Math.floor((box.parentElement.getBoundingClientRect().width || innerWidth - 64) - 2))) });
   }
   function viewLogin() {
     main.innerHTML = authShell(`
