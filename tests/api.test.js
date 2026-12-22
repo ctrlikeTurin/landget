@@ -734,3 +734,14 @@ describe('public essentials: llms.txt, structured data, manifest, captions', () 
     }
   });
 });
+
+describe('assistant: owners who want to list land', () => {
+  for (const msg of ['I want to put my land on the website', 'how do I list my land for lease?', 'i own 5 acres in Nakuru and want to lease it out']) {
+    test('explains how to list: ' + msg, async () => {
+      const r = await request(app).post('/api/chat').send({ message: msg });
+      assert.equal(r.status, 200);
+      assert.match(r.body.reply, /\/new/);
+      assert.deepEqual(r.body.listings, []);
+    });
+  }
+});

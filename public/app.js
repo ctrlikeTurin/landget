@@ -77,6 +77,7 @@
   // Minimal, safe markdown for chat replies: escape first, then bold/italics/bullets.
   const md = (s) => esc(s)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]{1,60})\]\((\/[a-z0-9\/-]{0,40})\)/g, '<a href="$2">$1</a>')
     .replace(/(^|\s)_(.+?)_(?=\s|$)/g, '$1<em>$2</em>')
     .split(/\n{2,}/).map((p) => {
       const lines = p.split('\n');

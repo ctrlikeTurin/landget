@@ -27,6 +27,11 @@ router.use(rateLimit({
 
 const KNOWLEDGE = [
   {
+    // An owner who wants to advertise land. Answered from fixed text because the assistant cannot create listings itself.
+    match: /\b(put|list|post|add|advertise|upload|publish|register|offer)\b.{0,30}\b(my|our|the)\b.{0,12}\b(land|plot|plots|farm|shamba|property|piece)|\b(i|we)\s+(own|have|am selling|want to sell|want to lease|want to rent out)\b.{0,50}\b(land|plot|acre|acres|hectare|hectares|farm|shamba)|\b(lease|rent|sell)\s+(it\s+)?out\b|list(ing)? (my|a|new) (land|plot|farm)|add a listing|become a lender|\bsell my (land|plot|farm)/,
+    text: 'You can list your land yourself in a few minutes:\n1. [Create an account](/register) and choose **I own land** (or [log in](/login) if you already have one).\n2. Open [Add a listing](/new) and fill in the size, price, whether it is for lease, sale or partnership, and drop a pin on the map.\n3. Add clear photos and upload the **title deed**. Add your ID for a higher check level.\n4. Submit it. A person checks it, and it goes public once approved. You will be told if anything is missing.\n\nI can\'t create the listing from this chat, but the form walks you through each step. Interested buyers and lessees then message you on the site.',
+  },
+  {
     match: /(lease|rent).*(vs|versus|or|differ|compare).*(sale|buy|partner)|difference|which is better|lease vs|what is (a )?(lease|partnership)/,
     text: '**Lease**: you pay the owner for the right to use the land for a fixed period; ownership stays with them. It is cheaper up front and suits farming seasons or trial use.\n**Sale**: ownership (the title) transfers to you for a one-off price. Highest cost, but the land is yours and can be developed or used as collateral.\n**Partnership (profit-sharing)**: the owner provides the land and you provide labour, capital or expertise; you split the produce or profit by an agreed ratio. Low cash outlay, but you need a very clear written agreement on costs, shares and exit terms.',
   },
