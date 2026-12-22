@@ -737,21 +737,18 @@
   }
 
   // Sign-in pages: form on the left, plain facts on the right (the panel hides on small screens).
-  const authShell = (inner) => `
-    <div class="auth-split">
-      <div class="auth-main"><div class="auth-box">${inner}</div></div>
-      <aside class="auth-aside" aria-label="About FarmAnswer">
-        <!-- Slot for the owner's own photo or drawing: put it behind this text when there is one. -->
-        <div>
-          <p class="auth-kicker">FarmAnswer</p>
-          <h2>Know who owns the land before you commit.</h2>
-          <ul>
-            <li>Title deed and owner ID are reviewed by a person before a listing gets a badge.</li>
-            <li>Owner phone numbers are shown only to people who are signed in.</li>
-            <li>We never handle payment. You pay the owner directly, after your lawyer has checked.</li>
-          </ul>
-        </div>
-      </aside>
+  // One centred card for every account page, with three plain promises underneath.
+  const authShell = (inner, wide = false) => `
+    <div class="auth-wrap">
+      <div class="auth-box${wide ? ' wide' : ''}">
+        <a class="auth-brand" href="#/" aria-label="FarmAnswer home"><img src="/logo.svg" width="36" height="36" alt=""><span>FarmAnswer</span></a>
+        ${inner}
+      </div>
+      <ul class="auth-assure" aria-label="What FarmAnswer promises">
+        <li>Every listing is checked by a person</li>
+        <li>Owner contacts only for signed-in users</li>
+        <li>No payments taken on the site</li>
+      </ul>
     </div>`;
   const pwField = (id, name, autocomplete, label, extra = '') => `
     <div class="field"><label for="${id}">${esc(label)}</label>
@@ -766,7 +763,7 @@
   let gisLoading;
   const loadGis = () => (window.google && window.google.accounts ? Promise.resolve()
     : (gisLoading ||= new Promise((resolve, reject) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = resolve; s.onerror = reject; document.head.append(s); })));
-  const googleBlock = () => (state.meta.google_client_id ? '<div class="google-block"><div id="gbtn"></div><p class="or"><span>or</span></p></div>' : '');
+  const googleBlock = () => (state.meta.google_client_id ? '<div class="google-block"><div id="gbtn"></div><p class="or"><span>or with email</span></p></div>' : '');
   async function mountGoogle(getRole) {
     const box = $('#gbtn'); if (!box) return;
     const finish = (r) => afterLogin(r.user);
@@ -789,8 +786,8 @@
   }
   function viewLogin() {
     main.innerHTML = authShell(`
-        <h1>Log in</h1>
-        <p class="sub">Welcome back. Log in to see owner contacts, save land and message owners.</p>
+        <h1>Welcome back</h1>
+        <p class="sub">Log in to see owner contacts, save land and message owners.</p>
         ${googleBlock()}
         <form id="loginForm" novalidate>
           <div class="field"><label for="l_email">${esc(t('email'))}</label><input id="l_email" name="email" type="email" autocomplete="email" required></div>
@@ -849,26 +846,30 @@
   function viewRegister() {
     main.innerHTML = authShell(`
         <h1>Create your account</h1>
-        <p class="sub">It is free. Tell us what you are here to do.</p>
-        ${googleBlock()}
+        <p class="sub">It is free and takes a minute.</p>
         <form id="regForm">
           <div class="hp" aria-hidden="true"><label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-          <fieldset class="field" style="border:0;padding:0"><legend>${esc(t('i_am'))}</legend>
+          <fieldset class="auth-group"><legend>1. ${esc(t('i_am'))}</legend>
             <div class="role-pick">
-              <label><input type="radio" name="role" value="customer" checked> <span>${esc(t('role_customer'))}</span></label>
-              <label><input type="radio" name="role" value="lender"> <span>${esc(t('role_lender'))}</span></label>
+              <label><input type="radio" name="role" value="customer" checked><span><strong>${esc(t('role_customer_title'))}</strong><small>${esc(t('role_customer_sub'))}</small></span></label>
+              <label><input type="radio" name="role" value="lender"><span><strong>${esc(t('role_lender_title'))}</strong><small>${esc(t('role_lender_sub'))}</small></span></label>
             </div>
           </fieldset>
-          <div class="field"><label for="r_name">${esc(t('name'))}</label><input id="r_name" name="name" autocomplete="name" required minlength="2"></div>
-          <div class="field"><label for="r_email">${esc(t('email'))}</label><input id="r_email" name="email" type="email" autocomplete="email" required></div>
-          <div class="field"><label for="r_phone">${esc(t('phone'))}</label><input id="r_phone" name="phone" type="tel" autocomplete="tel" placeholder="+254…"></div>
-          ${pwField('r_pw', 'password', 'new-password', t('password'), 'minlength="8"')}
-          <p class="hint">At least 8 characters, with a letter and a number.</p>
+          ${googleBlock()}
+          <fieldset class="auth-group"><legend>2. Your details</legend>
+            <div class="field"><label for="r_name">${esc(t('name'))}</label><input id="r_name" name="name" autocomplete="name" required minlength="2"></div>
+            <div class="auth-two">
+              <div class="field"><label for="r_email">${esc(t('email'))}</label><input id="r_email" name="email" type="email" autocomplete="email" required></div>
+              <div class="field"><label for="r_phone">${esc(t('phone'))} <span class="muted">(optional)</span></label><input id="r_phone" name="phone" type="tel" autocomplete="tel" placeholder="+254…"></div>
+            </div>
+            ${pwField('r_pw', 'password', 'new-password', t('password'), 'minlength="8"')}
+            <p class="hint">At least 8 characters, with a letter and a number.</p>
+          </fieldset>
           <p class="error" role="alert" id="r_err"></p>
           <button class="btn primary block" type="submit">Create account</button>
           <p class="fine">By signing up you agree to the <a href="#/terms">Terms</a> and the <a href="#/privacy">Privacy policy</a>.</p>
         </form>
-        <p class="switch">Already have an account? <a href="#/login">Log in</a></p>`);
+        <p class="switch">Already have an account? <a href="#/login">Log in</a></p>`, true);
     mountGoogle(() => (document.querySelector('input[name=role]:checked') || {}).value);
     $('#regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
