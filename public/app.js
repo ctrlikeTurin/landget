@@ -1419,18 +1419,6 @@
   // Written to match what the app actually does today. Have a lawyer in Kenya review
   // the Terms and Privacy pages before relying on them.
   const PAGES = {
-    about: ['How FarmAnswer works', `
-      <p>FarmAnswer is a place where landowners list land to lease, sell or farm in partnership, and where people looking for land can search, look at it on a map and talk to the owner. It covers Kenya.</p>
-      <h2>What "checked" means</h2>
-      <p>A listing only appears once an administrator has looked at the title deed and the owner's ID. The badge on each listing says how far the checking went:</p>
-      <ol>
-        <li><strong>Docs checked.</strong> The deed and ID were reviewed, and no other listing uses the same deed number.</li>
-        <li><strong>Title confirmed.</strong> An official title search (Ardhisasa or the county land registry in Kenya) confirmed the owner. The search reference is recorded.</li>
-        <li><strong>Site visited.</strong> Someone from FarmAnswer visited the land.</li>
-      </ol>
-      <p>Separately, an owner can photograph the land on site. The phone's GPS position must be within 300 metres of the map pin, and the badge says so. Editing a live listing sends it back for checking.</p>
-      <h2>What FarmAnswer does not do</h2>
-      <p>It does not take payments, hold money, draw up agreements or guarantee a title. Visit the land, run your own title search and have a lawyer read anything before you pay or sign.</p>`],
     terms: ['Terms of use', `
       <p>By creating an account or using FarmAnswer you agree to these terms.</p>
       <h2>The service</h2>
@@ -1464,7 +1452,42 @@
       <h2>Your choices</h2>
       <p>You can edit or delete your listings and update your name and phone. To correct or delete your account or documents, ask the operator of this site. Activity records are deleted after 90 days; the record of what administrators did on accounts and settings is kept for a year.</p>`],
   };
+  function viewAbout() {
+    const steps = [
+      ['1', 'Owner lists', 'Adds the land, photos, map pin, title deed and ID.'],
+      ['2', 'We check', 'An admin reads the deed and ID before anything goes live.'],
+      ['3', 'You search', 'Filter by place, size and price, or look on the map.'],
+      ['4', 'You talk', 'Message the owner. Visit the land. Agree it yourselves.'],
+    ];
+    const badges = [
+      ['1', 'Docs checked', 'Deed and ID reviewed. No other listing uses the same deed.'],
+      ['2', 'Title confirmed', 'Official title search (Ardhisasa or the county registry) matched the owner.'],
+      ['3', 'Site visited', 'Someone from FarmAnswer went to the land.'],
+    ];
+    main.innerHTML = `<div class="page about">
+      <section class="about-hero">
+        <h1>Land in Kenya, checked before you see it</h1>
+        <p>Owners list. We check the papers. You find land and talk to the owner.</p>
+        <div class="about-cta"><a class="btn primary" href="#/">Find land</a><a class="btn" href="#/new">List your land</a></div>
+      </section>
+      <ol class="about-steps">${steps.map(([n, h, p]) => `<li class="step-${n}"><span class="step-n">${n}</span><h2>${h}</h2><p>${p}</p></li>`).join('')}</ol>
+      <section class="about-badges">
+        <h2>What the badges mean</h2>
+        <ul>${badges.map(([n, h, p]) => `<li class="badge-${n}"><strong>${h}</strong><span>${p}</span></li>`).join('')}</ul>
+        <p class="small muted">An owner can also photograph the land on site. The phone's GPS must be within 300 metres of the pin.</p>
+      </section>
+      <section class="about-limits">
+        <h2>What we do not do</h2>
+        <p>We take no payments, hold no money and write no agreements. Visit the land, run your own title search and have a lawyer read anything before you pay or sign.</p>
+      </section>
+      <section class="about-end">
+        <h2>Ready?</h2>
+        <div class="about-cta"><a class="btn primary" href="#/">Search land</a><a class="btn" href="#/register">Create an account</a></div>
+      </section>
+    </div>`;
+  }
   function viewPage(kind) {
+    if (kind === 'about') return viewAbout();
     const mail = state.meta && state.meta.contact_email;
     const contact = ['Contact', `
       <p>Questions about the site, a problem with your account, or something that looks wrong? ${mail ? `Write to <a href="mailto:${esc(mail)}">${esc(mail)}</a>.` : 'Message the owner from their listing page, or report the listing.'}</p>
