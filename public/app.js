@@ -828,7 +828,7 @@
   const authShell = (inner, wide = false) => `
     <div class="auth-wrap">
       <div class="auth-box${wide ? ' wide' : ''}">
-        <a class="auth-brand" href="#/" aria-label="FarmAnswer home"><img src="/logo.svg" width="36" height="36" alt=""><span>FarmAnswer</span></a>
+        <a class="auth-brand" href="#/" aria-label="FarmAnswer home"><img src="/logo.svg?v=2" width="36" height="36" alt=""><span>FarmAnswer</span></a>
         ${inner}
       </div>
       <ul class="auth-assure" aria-label="What FarmAnswer promises">

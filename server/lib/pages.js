@@ -41,7 +41,7 @@ const ldTag = (o) => `<script type="application/ld+json">${JSON.stringify(o).rep
 
 function siteLd(base) {
   return [
-    { '@context': 'https://schema.org', '@type': 'Organization', name: 'FarmAnswer', url: base, logo: `${base}/logo.svg`,
+    { '@context': 'https://schema.org', '@type': 'Organization', name: 'FarmAnswer', url: base, logo: `${base}/logo.svg?v=2`,
       description: 'A marketplace for land to lease, buy or farm in partnership in Kenya.', areaServed: ['Kenya'] },
     { '@context': 'https://schema.org', '@type': 'WebSite', name: 'FarmAnswer', url: base, inLanguage: ['en', 'sw'] },
   ];
@@ -176,10 +176,10 @@ const manifest = (req, res) => res.type('application/manifest+json').set('Cache-
   start_url: '/', scope: '/', display: 'standalone', background_color: '#f5faf6', theme_color: '#1d7a37',
   id: '/', lang: 'en', orientation: 'portrait-primary', categories: ['business', 'lifestyle'],
   icons: [
-    { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-    { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-    { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-    { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+    { src: '/icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/icons/icon-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/icons/maskable-512.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    { src: '/logo.svg?v=2', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
   ],
   shortcuts: [{ name: 'Add a listing', url: '/new' }, { name: 'My requests', url: '/requests' }],
 }));

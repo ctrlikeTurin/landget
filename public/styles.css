@@ -671,7 +671,7 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* ---- install bar ---- */
 .install-bar { position: fixed; z-index: 1100; left: var(--sp-5); bottom: calc(var(--tabbar, 0px) + var(--sp-5)); display: flex; align-items: center; gap: var(--sp-3); max-width: 440px; padding: var(--sp-3) var(--sp-4); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); }
-.install-ico { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm); background: url(/icons/icon-192.png) center / cover; }
+.install-ico { flex: none; width: 40px; height: 40px; border-radius: var(--r-sm); background: url(/icons/icon-192.png?v=2) center / cover; }
 .install-bar > div { display: flex; flex-direction: column; min-width: 0; font-size: var(--fs-sm); line-height: 1.35; }
 .install-bar strong { font-size: var(--fs-md); }
 .install-bar span { color: var(--muted); }
