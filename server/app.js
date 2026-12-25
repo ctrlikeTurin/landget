@@ -43,6 +43,11 @@ app.use(helmet({
   // OpenStreetMap's tile servers reject requests without a Referer; send just our origin.
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }));
+// Browser features the site never uses are switched off; location stays for "near me" on our own pages only.
+app.use((_req, res, next) => {
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=(), payment=(), usb=(), accelerometer=(), gyroscope=(), magnetometer=(), interest-cohort=()');
+  next();
+});
 app.use(compression());
 app.use(express.json({ limit: '200kb' }));
 app.use(express.urlencoded({ extended: false, limit: '200kb' }));
@@ -66,6 +71,9 @@ app.use('/api', (req, res, next) => {
   }
   next();
 });
+
+// Account and admin responses are private: never stored by browsers or shared caches.
+app.use(['/api/auth', '/api/admin'], (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
 app.use('/api', rateLimit({ windowMs: 60 * 1000, limit: process.env.NODE_ENV === 'test' ? 10000 : 300, standardHeaders: 'draft-7', legacyHeaders: false }));
 

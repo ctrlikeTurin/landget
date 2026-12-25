@@ -732,6 +732,11 @@ describe('public essentials: llms.txt, structured data, manifest, captions', () 
     const imgs = src.split('\n').filter((l) => l.includes('<img'));
     for (const l of imgs) assert.ok(/alt="/.test(l), `image without alt text: ${l.trim().slice(0, 90)}`);
   });
+  test('security headers: permissions policy, and no caching of account responses', async () => {
+    const r = await request(app).get('/api/auth/me');
+    assert.match(r.headers['permissions-policy'], /camera=\(\)/);
+    assert.equal(r.headers['cache-control'], 'no-store');
+  });
   test('the credits page discloses that example pictures are AI-generated', async () => {
     await request(app).get('/credits').expect(200);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
