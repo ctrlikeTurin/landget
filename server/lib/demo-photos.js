@@ -21,11 +21,12 @@ async function installDemoPhotos() {
     const files = [1, 2, 3].map((n) => `ai-${set[1]}-${n}.jpg`).filter((f) => fs.existsSync(path.join(DIR, f)));
     if (!files.length) continue;
     const old = await db.all('SELECT filename FROM photos WHERE listing_id = ? ORDER BY position, id', l.id);
-    if (old.length && old[0].filename.startsWith('demo-ai-')) continue;
+    if (old.length === files.length && old[0].filename.startsWith('demo-ai-')) continue;
     for (const f of files) await storage.put('public', `demo-${f}`, fs.readFileSync(path.join(DIR, f)), 'image/jpeg');
     await db.run('DELETE FROM photos WHERE listing_id = ?', l.id);
     for (const [i, f] of files.entries()) await db.run('INSERT INTO photos (listing_id, filename, position) VALUES (?, ?, ?)', l.id, `demo-${f}`, i);
-    for (const o of old) await storage.remove('public', o.filename);
+    const keep = new Set(files.map((f) => `demo-${f}`));
+    for (const o of old) if (!keep.has(o.filename)) await storage.remove('public', o.filename);
     done++;
   }
   return done;
