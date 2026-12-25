@@ -1,8 +1,10 @@
 // Service worker: a friendly offline page, plus caching that helps on slow or patchy connections.
-// It keeps static files (versioned CSS/JS, icons, Leaflet from unpkg), listing photos and the last
-// good copy of each page. It never stores API replies, so account data and listings stay current.
+// It keeps static files (versioned CSS/JS, icons), uploaded photos served from this site and the last
+// good copy of each page. Only same-origin requests are touched: the site's security policy does not let
+// a service worker fetch other hosts (unpkg, Supabase), so those go straight to the network.
+// It never stores API replies, so account data and listings stay current.
 const OFFLINE = '/offline.html';
-const STATIC = 'fa-static-v2';
+const STATIC = 'fa-static-v3';
 const IMAGES = 'fa-images-v1';
 const PAGES = 'fa-pages-v1';
 const KEEP = [STATIC, IMAGES, PAGES, 'fa-offline-v1'];
@@ -50,8 +52,7 @@ self.addEventListener('fetch', (e) => {
   if (same && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/media/') || url.pathname === '/sw.js')) return;
   if (same && /\.(js|css)$/.test(url.pathname) && url.searchParams.has('v')) { e.respondWith(cacheFirst(req, STATIC)); return; }
   if (same && /^\/(icons\/|logo\.svg)/.test(url.pathname)) { e.respondWith(cacheFirst(req, STATIC)); return; }
-  if (url.hostname === 'unpkg.com') { e.respondWith(cacheFirst(req, STATIC)); return; }
-  if (req.destination === 'image' && (url.pathname.startsWith('/uploads/') || url.pathname.includes('/storage/v1/object/public/'))) {
+  if (same && req.destination === 'image' && url.pathname.startsWith('/uploads/')) {
     e.respondWith(cacheFirst(req, IMAGES, MAX_IMAGES));
   }
 });
