@@ -1509,9 +1509,7 @@
     </div>`;
   }
   async function viewCredits() {
-    let list = [];
-    try { list = await (await fetch('/photo-credits.json')).json(); } catch { /* shown empty */ }
-    main.innerHTML = `<div class="page prose"><h1>Photo credits</h1><p>The photographs on the example listings come from Wikimedia Commons and are shared under the licences below. The example listings are not real offers.</p><ul class="credits">${list.map((c) => `<li><strong>${esc(c.title)}</strong> by ${esc(c.author)}, <a href="${esc(c.page)}" rel="noopener">${esc(c.licence)}</a></li>`).join('')}</ul></div>`;
+    main.innerHTML = `<div class="page prose"><h1>Photo credits</h1><p>The photographs on the example listings were generated with Google Gemini. They are realistic illustrations of Kenyan land, not photographs of the plots described. The example listings are not real offers. Real listings show photographs their owners took.</p></div>`;
   }
   function viewPage(kind) {
     if (kind === 'credits') return viewCredits();
