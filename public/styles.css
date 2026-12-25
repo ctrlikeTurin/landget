@@ -761,3 +761,18 @@ h1, h2, h3 { text-wrap: balance; }
 
 .about-badges, .about-end { background: var(--surface); border-radius: var(--r); padding: var(--sp-5) var(--sp-4); }
 .about-end { padding: var(--sp-6) var(--sp-4); }
+
+/* ---- Motion: restrained, once, and off for reduced-motion ---- */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.landing .hero-corners, .landing .hero-main > *, .landing .glass-card { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; }
+.landing .hero-main > .searchbar { animation-delay: .1s; }
+.landing .glass-card { animation-delay: .2s; }
+.rv { opacity: 0; transform: translateY(16px); transition: opacity .5s ease-out, transform .5s cubic-bezier(.2, .7, .2, 1); }
+.rv.in { opacity: 1; transform: none; }
+.about-steps li:nth-child(2) { transition-delay: .07s; } .about-steps li:nth-child(3) { transition-delay: .14s; } .about-steps li:nth-child(4) { transition-delay: .21s; }
+.lcard > .fig { overflow: hidden; border-radius: var(--r); }
+.lcard > .fig > img { transition: transform .35s cubic-bezier(.2, .7, .2, 1), filter .2s; }
+@media (hover: hover) { .lcard:hover > .fig > img { transform: scale(1.03); } .tile { transition: box-shadow .2s; } }
+.btn { transition: background-color .15s, border-color .15s, transform .1s, box-shadow .15s; }
+@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } .lcard:hover > .fig > img { transform: none; } }
+@media print { .rv { opacity: 1; transform: none; } }
