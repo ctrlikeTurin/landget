@@ -758,3 +758,6 @@ h1, h2, h3 { text-wrap: balance; }
 .about-end { text-align: center; padding: var(--sp-6) 0; display: grid; gap: var(--sp-3); }
 @media (max-width: 760px) { .about-steps { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 420px) { .about-steps { grid-template-columns: 1fr; } .about-hero h1 { font-size: var(--fs-xl); } }
+
+.about-badges, .about-end { background: var(--surface); border-radius: var(--r); padding: var(--sp-5) var(--sp-4); }
+.about-end { padding: var(--sp-6) var(--sp-4); }
