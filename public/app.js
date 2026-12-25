@@ -70,9 +70,9 @@
     return b ? `<span class="pill verified level-${l.verification_level}" title="${esc(b[1])}">${esc(b[0])}</span>` : '';
   };
   const sitePill = '<span class="pill site" title="The owner photographed the land on site, with GPS matching the pin">Owner on site</span>';
-  // Every listing photo is shown as a figure with a caption that says what the photo shows.
+  // Every listing photo says what it shows in its alt text (no visible captions).
   const capText = (l) => `${sizeText(l)} of ${String(t(l.land_type)).toLowerCase()} land in ${l.town || l.region || l.country || 'Kenya'}`;
-  const photoFig = (src, l, { cls = '', caption = capText(l), size = '' } = {}) => `<figure class="fig ${cls}"><img src="${esc(src)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" ${size}><figcaption>${esc(caption)}</figcaption></figure>`;
+  const photoFig = (src, l, { cls = '', caption = capText(l), size = '' } = {}) => `<figure class="fig ${cls}"><img src="${esc(src)}" alt="${esc(caption)}" loading="lazy" decoding="async" ${size}></figure>`;
   const coverImg = (l, cls = '', cap = true) => (l.cover ? (cap ? photoFig(l.cover, l, { size: 'width="400" height="300"' }) : `<img src="${esc(l.cover)}" alt="Photo of ${esc(l.title)}" loading="lazy" decoding="async" width="400" height="300" class="${cls}">`) : `<div class="noimg ${cls}" aria-hidden="true"></div>`);
   // Loading screens: grey shapes in the layout of the page that is coming, so nothing jumps when it arrives.
   const sk = (cls = '', style = '') => `<div class="skeleton ${cls}"${style ? ` style="${style}"` : ''}></div>`;
@@ -263,7 +263,7 @@
     [/^#\/saved$/, viewSaved, 'any'],
     [/^#\/notifications$/, viewNotifications, 'any'],
     [/^#\/admin$/, viewAdmin, 'admin'],
-    [/^#\/(about|terms|privacy|contact)$/, (m) => viewPage(m[1])],
+    [/^#\/(about|terms|privacy|contact|credits)$/, (m) => viewPage(m[1])],
   ];
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
@@ -358,9 +358,6 @@
             </form>
             <div class="row" style="margin-top:var(--sp-2)">
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
-              <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">${icon('pin', 16)} ${esc(t('near_me'))}</button>
-              <button class="btn small" type="button" id="clearBtn">${esc(t('clear'))}</button>
-              <a class="hero-link" href="#/about">${esc(t('how_checks'))}</a>
             </div>
           </div>
           </div>
@@ -378,7 +375,11 @@
               <div class="field"><label for="f_region">${esc(t('region'))}</label><input id="f_region" name="region" placeholder="e.g. Nakuru, Eldoret"></div>
               <div class="field"><label for="f_duration">${esc(t('duration'))}</label><input id="f_duration" name="duration_months" type="number" min="1" inputmode="numeric" placeholder="e.g. 24"></div>
             </div>
-            <button class="btn primary small" type="submit">${esc(t('search'))}</button>
+            <div class="row filter-tools">
+              <button class="btn primary small" type="submit">${esc(t('search'))}</button>
+              <button class="btn small" type="button" id="nearBtn" aria-pressed="${!!browseState.near}">${icon('pin', 16)} ${esc(t('near_me'))}</button>
+              <button class="btn small" type="button" id="clearBtn">${esc(t('clear'))}</button>
+            </div>
           </form>
           <div class="result-head">
             <h2 id="count" aria-live="polite"></h2>
@@ -545,13 +546,16 @@
       const covers = b.classList.contains('show-map') && !(innerWidth >= 1000 && !b.classList.contains('landing'));
       for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results', '#landing']) { const el = $(sel); if (el) el.inert = covers; }
     }
+    // The floating Map button steps aside when the footer is on screen so it never sits on top of it.
+    const footerIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { const tg = $('#viewToggle'); if (tg) tg.classList.toggle('away', es[0].isIntersecting); }) : null;
+    if (footerIO) footerIO.observe(document.querySelector('.site-footer'));
     const onResize = () => { syncMapInert(); map.invalidateSize(); };
     addEventListener('resize', onResize);
     // the header video covers exactly the hero band
     const band = $('#heroBand');
     const ro = new ResizeObserver(() => document.body.style.setProperty('--hero-h', `${band.getBoundingClientRect().bottom + scrollY}px`));
     ro.observe(band);
-    cleanup = () => { alive = false; removeEventListener('resize', onResize); ro.disconnect(); map.remove(); };
+    cleanup = () => { alive = false; removeEventListener('resize', onResize); ro.disconnect(); if (footerIO) footerIO.disconnect(); map.remove(); };
     await load();
   }
 
@@ -578,7 +582,7 @@
         <div class="detail">
           <div>
             <div class="gallery">
-              ${l.photos.length ? `<figure class="fig gallery-main"><img class="main" id="mainPhoto" src="${esc(l.photos[0].url)}" alt="Photo 1 of ${esc(l.title)}"><figcaption id="mainCap">Photo 1 of ${l.photos.length}: ${esc(capText(l))}</figcaption></figure>` : '<div class="main skeleton" style="animation:none"></div>'}
+              ${l.photos.length ? `<figure class="fig gallery-main"><img class="main" id="mainPhoto" src="${esc(l.photos[0].url)}" alt="Photo 1 of ${l.photos.length}: ${esc(capText(l))}"></figure>` : '<div class="main skeleton" style="animation:none"></div>'}
               ${l.photos.length > 1 ? `<div class="thumbs">${l.photos.map((p, i) => `<button type="button" data-src="${esc(p.url)}" data-i="${i + 1}" aria-current="${i === 0}" aria-label="Show photo ${i + 1}" title="Photo ${i + 1} of ${l.photos.length}"><img src="${esc(p.url)}" alt="Thumbnail of photo ${i + 1}"></button>`).join('')}</div>` : ''}
             </div>
             <div class="row" style="margin-top:var(--sp-4)">${levelPill(l)} ${l.site_check && l.site_check.passed ? sitePill : ''} ${typePills(l)} <span class="pill">${esc(t(l.land_type))}</span></div>
@@ -628,7 +632,7 @@
       </div>`;
 
     $$('.thumbs button').forEach((b) => b.addEventListener('click', () => {
-      $('#mainPhoto').src = b.dataset.src; $('#mainPhoto').alt = `Photo ${b.dataset.i} of ${l.title}`; $('#mainCap').textContent = `Photo ${b.dataset.i} of ${l.photos.length}: ${capText(l)}`;
+      $('#mainPhoto').src = b.dataset.src; $('#mainPhoto').alt = `Photo ${b.dataset.i} of ${l.photos.length}: ${capText(l)}`;
       $$('.thumbs button').forEach((x) => x.setAttribute('aria-current', x === b));
     }));
     if (l.lat != null) {
@@ -1146,7 +1150,7 @@
           </fieldset>
 
           <fieldset><legend>Photos</legend>
-            ${l && l.photos.length ? `<div class="photo-strip" id="photoStrip">${l.photos.map((p, i) => `<figure><img src="${esc(p.url)}" alt="Photo ${i + 1} of ${esc(l.title)}"><figcaption>Photo ${i + 1} of ${l.photos.length}</figcaption><button type="button" data-photo="${p.id}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>` : ''}
+            ${l && l.photos.length ? `<div class="photo-strip" id="photoStrip">${l.photos.map((p, i) => `<figure><img src="${esc(p.url)}" alt="Photo ${i + 1} of ${esc(l.title)}"><button type="button" data-photo="${p.id}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>` : ''}
             <div class="field" style="margin-top:var(--sp-2)"><label for="i_photos">Add photos</label><input id="i_photos" name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple><span class="hint">JPG, PNG or WebP, up to 5MB each, max 10.</span></div>
           </fieldset>
 
@@ -1504,7 +1508,13 @@
       </section>
     </div>`;
   }
+  async function viewCredits() {
+    let list = [];
+    try { list = await (await fetch('/photo-credits.json')).json(); } catch { /* shown empty */ }
+    main.innerHTML = `<div class="page prose"><h1>Photo credits</h1><p>The photographs on the example listings come from Wikimedia Commons and are shared under the licences below. The example listings are not real offers.</p><ul class="credits">${list.map((c) => `<li><strong>${esc(c.title)}</strong> by ${esc(c.author)}, <a href="${esc(c.page)}" rel="noopener">${esc(c.licence)}</a></li>`).join('')}</ul></div>`;
+  }
   function viewPage(kind) {
+    if (kind === 'credits') return viewCredits();
     if (kind === 'about') return viewAbout();
     const mail = state.meta && state.meta.contact_email;
     const contact = ['Contact', `

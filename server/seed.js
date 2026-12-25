@@ -135,6 +135,7 @@ async function main() {
     process.stdout.write('.');
   }
 
+  await require('./lib/demo-photos')();
   console.log(`
 Seeded ${L.length} verified listings (db: ${db.kind}, storage: ${storage.kind}).`);
   console.log('Accounts:');

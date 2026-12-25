@@ -198,7 +198,7 @@ body:not(.is-home) .hero-band { color: var(--text); }
 .result-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); margin: var(--sp-5) 0 var(--sp-4); }
 .result-head strong { font-weight: 600; }
 .result-head select { width: auto; min-height: 38px; padding: var(--sp-1) var(--sp-3); }
-.results { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--sp-7) var(--sp-5); }
+.results { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-7) var(--sp-5); }
 .results > .empty { grid-column: 1 / -1; }
 .results > .skeleton { height: 290px !important; }
 
@@ -769,12 +769,18 @@ h1, h2, h3 { text-wrap: balance; }
 .landing .hero-corners, .landing .hero-main > *, .landing .glass-card { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; }
 .landing .hero-main > .searchbar { animation-delay: .1s; }
 .landing .glass-card { animation-delay: .2s; }
-.rv { opacity: 0; transform: translateY(16px); transition: opacity .5s ease-out, transform .5s cubic-bezier(.2, .7, .2, 1); }
-.rv.in { opacity: 1; transform: none; }
-.about-steps li:nth-child(2) { transition-delay: .07s; } .about-steps li:nth-child(3) { transition-delay: .14s; } .about-steps li:nth-child(4) { transition-delay: .21s; }
 .lcard > .fig { overflow: hidden; border-radius: var(--r); }
 .lcard > .fig > img { transition: transform .35s cubic-bezier(.2, .7, .2, 1), filter .2s; }
 @media (hover: hover) { .lcard:hover > .fig > img { transform: scale(1.03); } .tile { transition: box-shadow .2s; } }
 .btn { transition: background-color .15s, border-color .15s, transform .1s, box-shadow .15s; }
-@media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } .lcard:hover > .fig > img { transform: none; } }
-@media print { .rv { opacity: 1; transform: none; } }
+
+/* ---- design review fixes ---- */
+button, input, select, textarea { font: inherit; }
+.photo-credit { max-width: 1160px; margin: 0 auto; padding: 0 var(--sp-22) var(--sp-5) var(--sp-4); font-size: var(--fs-xs); color: var(--muted); }
+.photo-credit a { color: inherit; }
+.credits { padding-left: var(--sp-5); display: grid; gap: var(--sp-2); }
+.map-toggle.away { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.map-toggle { transition: opacity .15s; }
+.filter-tools { margin-top: var(--sp-3); }
+.foot-inner a, .photo-credit a { display: inline-flex; align-items: center; min-height: 44px; }
+.landing .searchbar .row .btn { min-height: 44px; }

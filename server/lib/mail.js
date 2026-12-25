@@ -43,7 +43,7 @@ function render(subject, text, opts = {}) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f4"><tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:${FONT}">
 <tr><td style="padding:0 4px 16px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td style="width:34px;height:34px;background:${GREEN};border-radius:9px;text-align:center;font:700 19px ${FONT};color:#ffffff">F</td>
+<td style="width:34px;height:34px">${process.env.APP_URL ? `<img src="${esc(String(process.env.APP_URL).replace(/\/+$/, ''))}/icons/icon-192.png" width="34" height="34" alt="FarmAnswer" style="display:block;border:0;border-radius:9px">` : `<div style="width:34px;height:34px;background:${GREEN};border-radius:9px;text-align:center;font:700 19px/34px ${FONT};color:#ffffff">F</div>`}</td>
 <td style="padding-left:10px;font:700 20px ${FONT};color:#1c2a21">FarmAnswer</td></tr></table></td></tr>
 <tr><td style="background:#ffffff;border:1px solid #e3ebe5;border-radius:14px;padding:30px 28px">
 <h1 style="margin:0 0 18px;font:700 22px/1.3 ${FONT};color:#1c2a21">${esc(subject)}</h1>

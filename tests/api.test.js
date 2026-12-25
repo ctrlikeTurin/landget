@@ -726,12 +726,29 @@ describe('public essentials: llms.txt, structured data, manifest, captions', () 
     await request(app).get('/.well-known/security.txt').expect(404); // no contact address in tests
   });
 
-  test('the client draws every listing photo inside a figure with a caption', () => {
+  test('every picture the client draws has alt text and none carries a visible caption', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
-    const imgs = src.split('\n').filter((l) => l.includes('<img') && !l.includes('logo'));
-    for (const l of imgs) {
-      assert.ok(/figcaption|photoFig|alt="(Photo|Thumbnail)/.test(l) || /coverImg = /.test(l), `image without caption or description: ${l.trim().slice(0, 90)}`);
-    }
+    assert.ok(!src.includes('<figcaption'), 'no visible captions under images');
+    const imgs = src.split('\n').filter((l) => l.includes('<img'));
+    for (const l of imgs) assert.ok(/alt="/.test(l), `image without alt text: ${l.trim().slice(0, 90)}`);
+  });
+  test('photo credits are published for the example photographs', async () => {
+    const list = (await request(app).get('/photo-credits.json').expect(200)).body;
+    assert.ok(list.length >= 21);
+    assert.ok(list.every((c) => c.file && c.author && c.licence && /^https:\/\/commons\.wikimedia\.org\//.test(c.page)));
+    await request(app).get('/credits').expect(200);
+  });
+  test('example listings get real photographs, once', async () => {
+    const installDemoPhotos = require('../server/lib/demo-photos');
+    const owner = await db.get("SELECT id FROM users WHERE email = 'lender@t.test'");
+    const id = await db.insert("INSERT INTO listings (owner_id, title, description, land_type, size, size_unit, size_acres, listing_types, price, currency, price_unit, country, region, town, status, is_example) VALUES (?, 'Test grazing land, Kajiado', 'x', 'grazing', 1, 'acres', 1, 'lease', 1, 'KES', 'year', 'Kenya', 'Kajiado', 'Kajiado', 'verified', 1)", owner.id);
+    await db.run("INSERT INTO photos (listing_id, filename, position) VALUES (?, 'old-placeholder.png', 0)", id);
+    assert.equal(await installDemoPhotos(), 1);
+    const rows = await db.all('SELECT filename FROM photos WHERE listing_id = ? ORDER BY position', id);
+    assert.deepEqual(rows.map((r) => r.filename), ['demo-kajiado-1.jpg', 'demo-kajiado-2.jpg', 'demo-kajiado-3.jpg']);
+    await request(app).get('/uploads/demo-kajiado-1.jpg').expect(200);
+    assert.equal(await installDemoPhotos(), 0, 'second run changes nothing');
+    await db.run('DELETE FROM photos WHERE listing_id = ?', id); await db.run('DELETE FROM listings WHERE id = ?', id);
   });
 });
 

@@ -14,7 +14,7 @@ const html = () => (template ??= fs.readFileSync(INDEX, 'utf8'));
 const KNOWN = [
   /^\/$/, /^\/listing\/\d+$/, /^\/login$/, /^\/register$/, /^\/forgot$/, /^\/reset\/[a-f0-9]{64}$/, /^\/verify$/,
   /^\/dashboard$/, /^\/new$/, /^\/edit\/\d+$/, /^\/inbox(\/\d+)?$/, /^\/saved$/, /^\/notifications$/, /^\/admin$/,
-  /^\/(about|terms|privacy|contact)$/,
+  /^\/(about|terms|privacy|contact|credits)$/,
 ];
 // Pages with nothing for a search engine: keep them out of the index.
 const PRIVATE = /^\/(login|register|forgot|reset|verify|dashboard|new|edit|inbox|saved|notifications|admin)(\/|$)/;
@@ -29,6 +29,7 @@ const origin = (req) => {
 };
 
 const DESCRIPTIONS = {
+  '/credits': 'Who took the example photographs on FarmAnswer and the licence each one is shared under.',
   '/about': 'How FarmAnswer checks land listings: title deed and owner ID first, then an official title search, then a site visit. What the badges mean and what the site does not do.',
   '/terms': 'The terms of using FarmAnswer: accounts, listings, conduct, and why a verification badge is not a guarantee of title.',
   '/privacy': 'What FarmAnswer collects, why, who can see it, and which services receive request details.',
@@ -57,7 +58,7 @@ function listingLd(l, m) {
 }
 
 const TITLES = {
-  '/about': 'How FarmAnswer works', '/terms': 'Terms of use', '/privacy': 'Privacy', '/contact': 'Contact',
+  '/about': 'How FarmAnswer works', '/terms': 'Terms of use', '/privacy': 'Privacy', '/contact': 'Contact', '/credits': 'Photo credits',
 };
 
 async function meta(req, p) {
