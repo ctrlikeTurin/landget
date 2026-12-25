@@ -121,6 +121,7 @@
     out: '<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>',
     pin: '<path d="M12 21s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
     map: '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
     mail: '<path d="M3 6h18v12H3z"/><path d="M3 6l9 7 9-7"/>',
   };
   const icon = (n, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
@@ -423,6 +424,7 @@
       $('#landing').classList.toggle('hidden', !landing);
       document.body.classList.toggle('is-home', landing);
       syncVideo();
+      if (typeof syncMapInert === 'function') syncMapInert();
     }
     function drawTiles(data) {
       const complete = data.total <= data.results.length; // only show counts we can stand behind
@@ -523,11 +525,17 @@
     $('#viewToggle').addEventListener('click', () => {
       const show = $('#browse').classList.toggle('show-map');
       $('#viewToggle').setAttribute('aria-pressed', show);
-      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results', '#landing']) $(sel).inert = show;
-      $('#viewToggle').innerHTML = show ? `${icon('list', 18)} ${esc(t('list'))}` : `${icon('map', 18)} ${esc(t('map'))}`;
-      if (show) { map.invalidateSize(); fit(); }
+      syncMapInert();
+      $('#viewToggle').innerHTML = show ? `${icon('close', 18)} ${esc(t('close_map'))}` : `${icon('map', 18)} ${esc(t('map'))}`;
+      if (show) { setTimeout(() => { map.invalidateSize(); fit(); }, 0); }
     });
-    const onResize = () => map.invalidateSize();
+    // On a wide screen the list stays usable beside the map; otherwise the map covers it.
+    function syncMapInert() {
+      const b = $('#browse'); if (!b) return;
+      const covers = b.classList.contains('show-map') && !(innerWidth >= 1000 && !b.classList.contains('landing'));
+      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results', '#landing']) { const el = $(sel); if (el) el.inert = covers; }
+    }
+    const onResize = () => { syncMapInert(); map.invalidateSize(); };
     addEventListener('resize', onResize);
     // the header video covers exactly the hero band
     const band = $('#heroBand');

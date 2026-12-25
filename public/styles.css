@@ -686,11 +686,13 @@ h1, h2, h3 { text-wrap: balance; }
 .results .lcard .meta { order: 3; }
 .results .lcard h3 { order: 4; margin: var(--sp-1) 0 0; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
 .results .lcard .row { order: 5; }
+/* desktop: the map only opens when asked (the Map button) and closes with the same button */
 @media (min-width: 1000px) {
-  .browse:not(.landing) { max-width: none; margin: 0; padding-right: calc(44vw + var(--sp-6)); }
-  .browse:not(.landing) .map-wrap { visibility: visible; left: auto; width: 44vw; bottom: 0; border-left: 1px solid var(--border); }
-  .browse:not(.landing) .map-toggle { display: none; }
-  .browse:not(.landing) .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .browse:not(.landing).show-map { max-width: none; margin: 0; padding-right: calc(44vw + var(--sp-6)); }
+  .browse:not(.landing).show-map .map-wrap { left: auto; width: 44vw; bottom: 0; border-left: 1px solid var(--border); }
+  .browse:not(.landing).show-map .map-toggle { left: calc((100vw - 44vw) / 2); }
+  .browse:not(.landing).show-map .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map-toggle { bottom: var(--sp-6); }
 }
 /* phones */
 @media (max-width: 700px) {
