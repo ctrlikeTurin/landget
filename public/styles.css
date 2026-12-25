@@ -784,3 +784,5 @@ button, input, select, textarea { font: inherit; }
 .filter-tools { margin-top: var(--sp-3); }
 .foot-inner a, .photo-credit a { display: inline-flex; align-items: center; min-height: 44px; }
 .landing .searchbar .row .btn { min-height: 44px; }
+.searchbar .row .btn, .topbar .btn, .topbar .icon-btn, .brand { min-height: 44px; }
+.topbar .icon-btn { min-width: 44px; }
