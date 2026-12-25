@@ -88,9 +88,16 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found.' }));
 // With Supabase, photos are served from the public bucket's own URL.
 if (storage.publicDir) app.use('/uploads', express.static(storage.publicDir, { maxAge: '7d', index: false }));
 // index.html must always revalidate so new deploys show up; JS/CSS can be cached for an hour.
+// Files linked with ?v=NN change their number whenever they change, so they can be kept for a year.
+app.use((req, res, next) => {
+  if (/^\/[\w.-]+\.(js|css)$/.test(req.path) && /^\d+$/.test(String(req.query.v || ''))) res.locals.longCache = true;
+  next();
+});
 app.use(express.static(path.join(__dirname, '..', 'public'), {
   index: false, // "/" goes through servePage so it gets its canonical link and share tags
-  setHeaders: (res, file) => res.set('Cache-Control', file.endsWith('.html') ? 'no-cache' : 'public, max-age=3600'),
+  setHeaders: (res, file) => res.set('Cache-Control', file.endsWith('.html') ? 'no-cache'
+    : res.req && res.locals.longCache ? 'public, max-age=31536000, immutable'
+    : /\/(media|icons)\/|logo\.svg$/.test(file.replace(/\\/g, '/')) ? 'public, max-age=604800' : 'public, max-age=3600'),
 }));
 
 // Real URLs for the single-page app, plus what search engines ask for.

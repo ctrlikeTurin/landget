@@ -109,13 +109,22 @@ async function search(f = {}, { limit = 50, offset = 0 } = {}) {
     size_asc: 'l.size_acres ASC', size_desc: 'l.size_acres DESC',
   }[f.sort] || 'l.created_at DESC, l.id DESC';
 
-  let rows = await db.all(`
-    SELECT l.*, (SELECT filename FROM photos WHERE listing_id = l.id ORDER BY position LIMIT 1) AS cover
-    FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${order}`, ...p);
+  const select = `SELECT l.*, (SELECT filename FROM photos WHERE listing_id = l.id ORDER BY position LIMIT 1) AS cover
+    FROM listings l WHERE ${where.join(' AND ')} ORDER BY ${order}`;
 
   // "Near me": distance filter in JS (portable across SQLite/Postgres; PostGIS could do this in SQL).
   const lat = Number(f.near_lat), lng = Number(f.near_lng);
-  if (Number.isFinite(lat) && Number.isFinite(lng) && f.near_lat !== undefined && f.near_lat !== '') {
+  const near = Number.isFinite(lat) && Number.isFinite(lng) && f.near_lat !== undefined && f.near_lat !== '';
+  if (!near) {
+    // Page in the database so a long list never ships every row.
+    const [rows, count] = await Promise.all([
+      db.all(`${select} LIMIT ? OFFSET ?`, ...p, limit, offset),
+      db.get(`SELECT COUNT(*) AS n FROM listings l WHERE ${where.join(' AND ')}`, ...p),
+    ]);
+    return { total: Number(count.n), rows };
+  }
+  let rows = await db.all(select, ...p);
+  if (near) {
     const radius = Number(f.radius_km) || 50;
     rows = rows
       .filter((r) => r.lat != null)

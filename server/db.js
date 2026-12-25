@@ -213,7 +213,20 @@ CREATE TABLE IF NOT EXISTS activity (
   ip TEXT,                               -- shortened, never the full address
   created_at ${ts}
 );
-CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);`;
+CREATE INDEX IF NOT EXISTS idx_activity_created ON activity(created_at);
+-- Lookups the app makes on nearly every request: covers, a user's own rows, conversations and bells.
+CREATE INDEX IF NOT EXISTS idx_listings_browse ON listings(status, country, created_at);
+CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings(owner_id);
+CREATE INDEX IF NOT EXISTS idx_listings_deed ON listings(deed_number);
+CREATE INDEX IF NOT EXISTS idx_photos_listing ON photos(listing_id, position);
+CREATE INDEX IF NOT EXISTS idx_saves_user ON saves(user_id);
+CREATE INDEX IF NOT EXISTS idx_saves_listing ON saves(listing_id);
+CREATE INDEX IF NOT EXISTS idx_threads_customer ON threads(customer_id);
+CREATE INDEX IF NOT EXISTS idx_threads_lender ON threads(lender_id);
+CREATE INDEX IF NOT EXISTS idx_threads_listing ON threads(listing_id);
+CREATE INDEX IF NOT EXISTS idx_messages_thread ON messages(thread_id, id);
+CREATE INDEX IF NOT EXISTS idx_offers_thread ON offers(thread_id, id);
+CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, read);`;
 }
 
 // Demo listings (owned by the seed's example.com accounts) are labelled, so nobody takes them for real land.

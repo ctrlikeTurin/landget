@@ -20,7 +20,9 @@ const LEVELS = ['Not verified', 'Documents checked', 'Title search confirmed', '
 
 // Latest owner site check, judged against the listing's CURRENT pin (moving the pin re-judges it).
 async function siteCheckFor(l) {
-  const c = await db.get('SELECT * FROM site_checks WHERE listing_id = ? ORDER BY id DESC LIMIT 1', l.id);
+  return siteFrom(await db.get('SELECT * FROM site_checks WHERE listing_id = ? ORDER BY id DESC LIMIT 1', l.id), l);
+}
+function siteFrom(c, l) {
   if (!c) return null;
   const distance = l.lat == null ? null : Math.round(haversineKm(c.lat, c.lng, l.lat, l.lng) * 1000);
   return {
@@ -49,10 +51,10 @@ function serialize(l, _viewer) {
 }
 
 // The single place that decides which detail fields a viewer may see.
-async function serializeFull(l, viewer) {
+async function serializeFull(l, viewer, pre) {
   const isOwner = !!(viewer && viewer.id === l.owner_id);
   const isAdmin = !!(viewer && viewer.role === 'admin');
-  const [photos, owner, site] = await Promise.all([
+  const [photos, owner, site] = pre ? [pre.photos, pre.owner, pre.site] : await Promise.all([
     db.all('SELECT id, filename FROM photos WHERE listing_id = ? ORDER BY position, id', l.id),
     db.get('SELECT name FROM users WHERE id = ?', l.owner_id),
     siteCheckFor(l),
@@ -92,6 +94,26 @@ async function serializeFull(l, viewer) {
     });
   }
   return out;
+}
+
+// Same output as serializeFull for a whole list, but with three queries in total
+// instead of three per listing (the dashboard and the admin queue used to loop).
+async function serializeFullMany(rows, viewer) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const owners = [...new Set(rows.map((r) => r.owner_id))];
+  const marks = (n) => Array(n).fill('?').join(',');
+  const [photos, users, checks] = await Promise.all([
+    db.all(`SELECT id, filename, listing_id FROM photos WHERE listing_id IN (${marks(ids.length)}) ORDER BY position, id`, ...ids),
+    db.all(`SELECT id, name FROM users WHERE id IN (${marks(owners.length)})`, ...owners),
+    db.all(`SELECT * FROM site_checks WHERE listing_id IN (${marks(ids.length)}) ORDER BY id`, ...ids),
+  ]);
+  const photosBy = new Map(); for (const p of photos) { if (!photosBy.has(p.listing_id)) photosBy.set(p.listing_id, []); photosBy.get(p.listing_id).push(p); }
+  const userBy = new Map(users.map((u) => [u.id, u]));
+  const latest = new Map(); for (const c of checks) latest.set(c.listing_id, c); // ids ascend, so the last one wins
+  return Promise.all(rows.map((r) => serializeFull(r, viewer, {
+    photos: photosBy.get(r.id) || [], owner: userBy.get(r.owner_id), site: siteFrom(latest.get(r.id), r),
+  })));
 }
 
 const getListing = (id) => db.get('SELECT * FROM listings WHERE id = ?', Number(id) || 0);
@@ -142,6 +164,7 @@ async function attachFiles(q, listingId, files) {
 // ---- Public ----
 
 router.get('/meta', async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   res.json({
     banner: await settings.get('banner'),
     contact_email: process.env.CONTACT_EMAIL || process.env.MAIL_FROM || null,
@@ -163,6 +186,8 @@ router.get('/', async (req, res) => {
   const limit = Math.min(Number(q.limit) || 100, 200);
   const offset = Math.max(Number(q.offset) || 0, 0);
   const { total, rows } = await search(filters, { limit, offset });
+  // Anonymous visitors can reuse a recent list; signed-in ones always revalidate (it carries their saved hearts).
+  res.set('Cache-Control', req.user ? 'private, no-cache' : 'public, max-age=30, stale-while-revalidate=120');
   const saved = req.user ? new Set((await db.all('SELECT listing_id FROM saves WHERE user_id = ?', req.user.id)).map((r) => r.listing_id)) : new Set();
   res.json({ total, parsed, results: rows.map((r) => ({ ...serialize(r, req.user), saved: saved.has(r.id) })) });
 });
@@ -175,9 +200,8 @@ router.get('/mine', requireRole('lender', 'admin'), async (req, res) => {
       (SELECT COUNT(*) FROM saves WHERE listing_id = l.id) AS saves,
       (SELECT COUNT(*) FROM threads WHERE listing_id = l.id) AS inquiries
     FROM listings l WHERE owner_id = ? ORDER BY updated_at DESC`, req.user.id);
-  const results = [];
-  for (const r of rows) results.push({ ...(await serializeFull(r, req.user)), saves: r.saves, inquiries: r.inquiries });
-  res.json({ results });
+  const full = await serializeFullMany(rows, req.user);
+  res.json({ results: full.map((o, i) => ({ ...o, saves: rows[i].saves, inquiries: rows[i].inquiries })) });
 });
 
 router.get('/saved', requireAuth, async (req, res) => {
@@ -337,4 +361,4 @@ router.post('/:id/report', requireAuth, require('../lib/limits').reportWrites, a
   res.status(201).json({ ok: true });
 });
 
-module.exports = { router, serialize, serializeFull, getListing, LEVELS };
+module.exports = { router, serialize, serializeFull, serializeFullMany, getListing, LEVELS };

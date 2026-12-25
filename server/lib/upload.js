@@ -64,9 +64,23 @@ function handleSitePhoto(req, res, next) {
   });
 }
 
+// Phone photos are 3-5 MB; on a slow connection that is the whole page. Listing photos are
+// shrunk to at most 1600px on the long side (same format, so the file name stays valid), which
+// also drops the camera's EXIF data, including GPS. If sharp is missing or fails, the original is kept.
+let sharp; try { sharp = require('sharp'); } catch { sharp = null; }
+async function shrink(f) {
+  if (!sharp || f.fieldname !== 'photos') return;
+  try {
+    let img = sharp(f.buffer, { failOn: 'none' }).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true });
+    img = f.mimetype === 'image/png' ? img.png({ compressionLevel: 9, palette: true }) : f.mimetype === 'image/webp' ? img.webp({ quality: 78 }) : img.jpeg({ quality: 78, progressive: true });
+    const out = await img.toBuffer();
+    if (out.length < f.buffer.length) { f.buffer = out; f.size = out.length; }
+  } catch { /* keep the original */ }
+}
+
 async function storeFiles(files) {
   const all = Object.values(files || {}).flat();
-  await Promise.all(all.map((f) => storage.put(bucketFor(f), f.filename, f.buffer, f.mimetype)));
+  await Promise.all(all.map(async (f) => { await shrink(f); await storage.put(bucketFor(f), f.filename, f.buffer, f.mimetype); }));
 }
 async function discardFiles(files) {
   await Promise.all(Object.values(files || {}).flat().map((f) => storage.remove(bucketFor(f), f.filename)));

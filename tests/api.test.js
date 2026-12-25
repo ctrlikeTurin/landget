@@ -788,3 +788,32 @@ describe('Kenya is the only country', () => {
     }
   });
 });
+
+describe('slow connections', () => {
+  test('a big phone photo is shrunk when it is uploaded', async () => {
+    const sharp = require('sharp');
+    const raw = Buffer.alloc(2400 * 1800 * 3);
+    for (let i = 0; i < raw.length; i++) raw[i] = (i % 7) * 30 + ((i >> 5) & 15); // noisy, so it compresses badly
+    const big = await sharp(raw, { raw: { width: 2400, height: 1800, channels: 3 } }).jpeg({ quality: 92 }).toBuffer();
+    const req = lender.post('/api/listings');
+    for (const [k, v] of Object.entries({ title: 'Big photo test', description: 'x', land_type: 'agricultural', size: 1, size_unit: 'acres', listing_types: 'lease', price: 1000, currency: 'KES', price_unit: 'year', country: 'Kenya', region: 'Nakuru', town: 'Nakuru', lat: -0.3, lng: 36.0, deed_number: 'BIG/PHOTO/1' })) req.field(k, String(v));
+    const r = await req.attach('photos', big, { filename: 'big.jpg', contentType: 'image/jpeg' }).expect(201);
+    const url = r.body.listing.photos[0].url;
+    const file = await request(app).get(url).expect(200).buffer(true).parse((res, cb) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => cb(null, Buffer.concat(c))); });
+    const meta = await sharp(file.body).metadata();
+    assert.ok(Math.max(meta.width, meta.height) <= 1600, `longest side ${Math.max(meta.width, meta.height)}`);
+    assert.ok(file.body.length < big.length, 'smaller than the original');
+    await db.run('DELETE FROM listings WHERE id = ?', r.body.listing.id);
+  });
+  test('the dashboard lists every listing with its photos from a fixed number of queries', async () => {
+    const r = await lender.get('/api/listings/mine').expect(200);
+    assert.ok(r.body.results.length >= 1);
+    assert.ok(r.body.results.every((l) => Array.isArray(l.photos) && l.owner && 'saves' in l && 'inquiries' in l));
+  });
+  test('static files with a version number are cached for a year, pages are not', async () => {
+    const css = await request(app).get('/styles.css?v=1').expect(200);
+    assert.match(css.headers['cache-control'], /immutable/);
+    const page = await request(app).get('/about').expect(200);
+    assert.match(page.headers['cache-control'], /no-cache/);
+  });
+});

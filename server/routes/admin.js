@@ -9,7 +9,7 @@ const activity = require('../lib/activity');
 const { checkEmail } = require('../lib/email');
 const notify = require('../lib/notify');
 const v = require('../lib/validate');
-const { serializeFull, getListing, LEVELS } = require('./listings');
+const { serializeFullMany, getListing, LEVELS } = require('./listings');
 const storage = require('../lib/storage');
 const { configured, sendMail } = require('../lib/mail');
 
@@ -148,18 +148,21 @@ router.get('/queue', async (req, res) => {
     SELECT l.*, u.name AS owner_name, u.email AS owner_email
     FROM listings l JOIN users u ON u.id = l.owner_id
     WHERE l.status = 'pending' ORDER BY l.duplicate_deed DESC, l.updated_at`);
-  const results = [];
-  for (const r of rows) {
-    results.push({
-      ...(await serializeFull(r, req.user)),
-      owner_name: r.owner_name, owner_email: r.owner_email,
-      // Other listings using the same deed number, so the admin can compare.
-      deed_conflicts: r.deed_number
-        ? await db.all('SELECT id, title, status FROM listings WHERE deed_number = ? AND id != ?', r.deed_number, r.id)
+  // Other listings using the same deed number, so the admin can compare (one query for the whole queue).
+  const deeds = [...new Set(rows.map((r) => r.deed_number).filter(Boolean))];
+  const same = deeds.length
+    ? await db.all(`SELECT id, title, status, deed_number FROM listings WHERE deed_number IN (${deeds.map(() => '?').join(',')})`, ...deeds)
+    : [];
+  const full = await serializeFullMany(rows, req.user);
+  res.json({
+    results: full.map((o, i) => ({
+      ...o,
+      owner_name: rows[i].owner_name, owner_email: rows[i].owner_email,
+      deed_conflicts: rows[i].deed_number
+        ? same.filter((s) => s.deed_number === rows[i].deed_number && s.id !== rows[i].id).map(({ id, title, status }) => ({ id, title, status }))
         : [],
-    });
-  }
-  res.json({ results });
+    })),
+  });
 });
 
 router.post('/listings/:id/approve', async (req, res) => {

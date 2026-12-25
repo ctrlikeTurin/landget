@@ -151,7 +151,7 @@
   // One looping clip per visit: cycling through all three cost desktop visitors over 20 MB.
   const video = $('#bgVideo');
   const clipUrl = () => `/media/sunset${innerWidth <= 760 ? '-360' : ''}.mp4`; // smaller file on phones
-  let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || ''));
+  let videoOn = !(matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData || /2g|3g/.test(navigator.connection?.effectiveType || '') || (navigator.connection?.downlink || 10) < 2 || (navigator.connection?.rtt || 0) > 600);
   const bgEl = $('.bg');
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // The home page starts with the clip bare and dark under the headline, then settles into the same tint every other page has.
@@ -448,10 +448,12 @@
       const active = Object.entries(browseState.filters).filter(([k, v]) => v && k !== 'sort').length;
       $('#filterCount').textContent = active ? `(${active})` : '';
       $('#nearBtn').setAttribute('aria-pressed', !!browseState.near);
-      $('#results').innerHTML = Array.from({ length: 6 }, () => `<div class="sk-card">${sk('sk-photo')}${sk('sk-line w60')}${sk('sk-line w80')}${sk('sk-line w40')}</div>`).join('');
-      let data;
-      try { data = await api(`/listings?${params}`); } catch (e) { if (alive && my === seq) $('#results').innerHTML = empty(e.message); return; }
-      if (!alive || my !== seq) return; // left the page, or a newer search started
+      // The last answer for this exact search is shown straight away (slow connections), then refreshed.
+      const ckey = `ll_list:${state.user ? state.user.id : 0}:${params}`;
+      let cached = null;
+      try { cached = JSON.parse(sessionStorage.getItem(ckey)); } catch { /* none */ }
+      if (!cached) $('#results').innerHTML = Array.from({ length: 6 }, () => `<div class="sk-card">${sk('sk-photo')}${sk('sk-line w60')}${sk('sk-line w80')}${sk('sk-line w40')}</div>`).join('');
+      const paint = (data) => {
       $('#count').textContent = landing ? t('newest_land') : t(data.total === 1 ? 'result_one' : 'results', { n: data.total });
       if (landing) {
         drawTiles(data);
@@ -486,6 +488,14 @@
       lastBounds = bounds;
       map.invalidateSize();
       fit();
+      };
+      if (cached) paint(cached);
+      let data;
+      try { data = await api(`/listings?${params}`); } catch (e) { if (!cached && alive && my === seq) $('#results').innerHTML = empty(e.message); return; }
+      if (!alive || my !== seq) return; // left the page, or a newer search started
+      const text = JSON.stringify(data);
+      try { sessionStorage.setItem(ckey, text); } catch { /* storage full or blocked */ }
+      if (!cached || JSON.stringify(cached) !== text) paint(data);
     }
 
     const syncChips = () => $$('.chip').forEach((c) => c.setAttribute('aria-pressed', c.dataset.type === (browseState.filters.land_type || '')));
