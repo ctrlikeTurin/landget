@@ -605,6 +605,8 @@
     })();
     const canNegotiate = u && u.role === 'customer' && l.status === 'verified';
     const cta = !l.is_owner && l.status === 'verified' && (!u || u.role === 'customer');
+    const lvl = Number(l.verification_level) || 0;
+    const proof = l.example ? 'Example listing: not a real offer.' : lvl > 0 ? `Checked by a person: level ${lvl} of 3. We reviewed the title deed and owner ID.` : 'Not yet checked by a person. Visit the land and do your own title search.';
     main.innerHTML = `
       <div class="page">
         <p><a href="#/">← ${esc(t('browse'))}</a></p>
@@ -644,7 +646,7 @@
                   <button class="btn" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
                   <button class="btn" id="msgBtn" type="button">${esc(t('message_owner'))}</button>
                 </div>` : ''}
-              ${!u && cta ? `<a class="btn primary" href="#/register" style="width:100%;margin-top:var(--sp-3)">Sign up to message the owner</a>` : ''}
+              ${!u && cta ? `<p class="proof small">${esc(proof)}</p><a class="btn primary" href="#/register" style="width:100%">Sign up to message the owner</a>` : ''}
               ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${icon('heart', 16)} <span>${esc(t(l.saved ? 'unsave' : 'save'))}</span></button>` : ''}
               ${l.is_owner ? `<a class="btn" href="#/edit/${l.id}">${esc(t('edit'))}</a>` : ''}
               <h3 style="margin-top:var(--sp-4)">${esc(t('contacts'))}</h3>
