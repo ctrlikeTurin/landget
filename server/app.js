@@ -118,6 +118,7 @@ app.get('/.well-known/security.txt', pages.securityTxt);
 app.get('/.well-known/assetlinks.json', pages.assetLinks);
 app.get('/sw.js', (req, res) => res.set('Cache-Control', 'no-cache').type('application/javascript').sendFile(path.join(__dirname, '..', 'public', 'sw.js')));
 app.get('/sitemap.xml', pages.sitemap);
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/icons/icon-192.png')); // browsers ask for it by name
 app.get('/{*splat}', pages.servePage);
 
 // eslint-disable-next-line no-unused-vars

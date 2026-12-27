@@ -80,6 +80,7 @@ async function meta(req, p) {
       if (photo) { const u = storage.publicUrl(photo.filename); m.image = /^https?:/.test(u) ? u : `${base}${u}`; }
       m.listing.photo = m.image;
       m.jsonld = listingLd(l, m);
+      if (l.is_example) m.robots = 'noindex'; // labelled example listings stay visible to visitors but out of search results
     } else m.robots = 'noindex'; // unknown, paused or unverified listing
   }
   return m;
@@ -88,7 +89,7 @@ async function meta(req, p) {
 async function bodyHtml(p, m) {
   if (m.robots === 'noindex') return '';
   if (p === '/') {
-    const rows = await db.all("SELECT id, title, town, region, country, size, size_unit, land_type, listing_types FROM listings WHERE status = 'verified' AND country = 'Kenya' ORDER BY id DESC LIMIT 24");
+    const rows = await db.all("SELECT id, title, town, region, country, size, size_unit, land_type, listing_types FROM listings WHERE status = 'verified' AND country = 'Kenya' AND is_example = 0 ORDER BY id DESC LIMIT 24");
     const items = rows.map((l) => `<li><a href="/listing/${l.id}">${esc(l.title)}</a>: ${esc(l.size)} ${esc(l.size_unit)} of ${esc(l.land_type)} land in ${esc([l.town, l.region, l.country].filter(Boolean).join(', '))}, for ${esc(String(l.listing_types).split(',').join(' / '))}</li>`).join('');
     return `<div class="seo"><h1>Find land to lease, buy or farm in partnership</h1><p>Farms, plots and grazing land in Kenya. Every listing is checked by hand: title deed and owner ID first, then an official title search, then a site visit. FarmAnswer takes no payments.</p>${items ? `<h2>Newest land</h2><ul>${items}</ul>` : ''}<p><a href="/about">How the checks work</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></p></div>`;
   }
@@ -131,7 +132,7 @@ async function servePage(req, res, next) {
 async function sitemap(req, res, next) {
   try {
     const base = origin(req);
-    const rows = await db.all("SELECT id, updated_at FROM listings WHERE status = 'verified' AND country = 'Kenya' ORDER BY id");
+    const rows = await db.all("SELECT id, updated_at FROM listings WHERE status = 'verified' AND country = 'Kenya' AND is_example = 0 ORDER BY id");
     const urls = ['/', '/about', '/terms', '/privacy', '/contact'].map((u) => `<url><loc>${esc(base + u)}</loc></url>`)
       .concat(rows.map((r) => `<url><loc>${esc(`${base}/listing/${r.id}`)}</loc>${r.updated_at ? `<lastmod>${esc(String(r.updated_at).slice(0, 10))}</lastmod>` : ''}</url>`));
     res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
