@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" integrity="sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV" crossorigin="anonymous">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" integrity="sha384-wgw+aLYNQ7dlhK47ZPK7FRACiq7ROZwgFNg0m04avm4CaXS+Z9Y7nMu8yNjBKYC+" crossorigin="anonymous">
-  <link rel="stylesheet" href="/styles.css?v=51">
+  <link rel="stylesheet" href="/styles.css?v=52">
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -46,13 +46,31 @@
   <main id="main" tabindex="-1"><p class="boot">Loading listings…</p><noscript><p class="boot">FarmAnswer needs JavaScript to show the map and listings. Please turn it on and reload.</p></noscript></main>
 
   <footer class="site-footer">
-    <div class="foot-inner">
-      <span>FarmAnswer connects landowners and people looking for land in Kenya. It does not take payments or guarantee titles.</span>
-      <label class="lang"><span class="sr-only">Language</span><select id="langSel"><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
-      <nav aria-label="About FarmAnswer"><a href="#/">Browse land</a><a href="#/register">List your land</a><a href="#/about">How it works</a><a href="#/terms">Terms</a><a href="#/privacy">Privacy</a><a href="#/contact">Contact</a></nav>
+    <div class="foot-glow" aria-hidden="true"></div>
+    <div class="foot-wrap">
+      <a class="foot-logo" href="#/" aria-label="FarmAnswer, home">
+        <svg viewBox="0 0 1000 160" aria-hidden="true" focusable="false">
+          <g transform="translate(0 4) scale(4.75)"><rect width="32" height="32" rx="7" fill="#1d7a37"/><path d="M16 4.500C11.300 4.500 7.500 8.300 7.500 13c0 6.200 8.500 14.500 8.500 14.500S24.500 19.200 24.500 13c0-4.700-3.800-8.500-8.500-8.500z" fill="#fff"/><path d="M16 21v-8.500" stroke="#155f2a" stroke-width="1.700" stroke-linecap="round" fill="none"/><path d="M16 16.500c-3.300.1-4.900-1.700-4.900-4.400 3.100-.1 4.900 1.500 4.900 4.400z" fill="#1d7a37"/><path d="M16 14.200c0-2.800 1.700-4.500 4.900-4.400 0 2.800-1.700 4.600-4.900 4.400z" fill="#e8a02c"/></g>
+          <text x="190" y="138" textLength="810" lengthAdjust="spacingAndGlyphs" fill="#fff" font-family="Bitter, Georgia, serif" font-weight="700" font-size="170">FarmAnswer</text>
+        </svg>
+      </a>
+      <div class="foot-cols">
+        <nav aria-label="Site"><h2>Explore</h2>
+          <ul><li><a href="#/">Browse land</a></li><li><a href="#/register">List your land</a></li><li><a href="#/about">How it works</a></li><li><a href="#/contact">Contact</a></li></ul>
+        </nav>
+        <div><h2>Contact</h2>
+          <ul class="foot-contact"><li><a id="footMail" href="#/contact">Contact page</a></li><li>Kenya: Nakuru, Naivasha, Kajiado, Kisumu, Thika, Murang'a and Laikipia</li></ul>
+        </div>
+        <div><h2>Follow and language</h2>
+          <ul class="foot-social" id="footSocial" aria-label="Social media"></ul>
+          <label class="lang"><span class="sr-only">Language</span><select id="langSel"><option value="en">English</option><option value="sw">Kiswahili</option></select></label>
+        </div>
+      </div>
+      <div class="foot-legal">
+        <span>&copy; <span id="footYear">2026</span> FarmAnswer. We do not take payments or guarantee titles.</span>
+        <nav aria-label="Legal"><a href="#/privacy">Privacy Policy</a><a href="#/terms">Terms of Use</a><a href="#/credits">Picture credits</a></nav>
+      </div>
     </div>
-    <p class="foot-regions">Land listed in Nakuru, Naivasha, Kajiado, Kisumu, Thika, Murang'a and Laikipia. Questions? <a href="#/contact">Contact us</a>.</p>
-    <p class="photo-credit">Pictures on the example listings are AI-generated illustrations. <a href="#/credits">Read more</a></p>
   </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -80,6 +98,6 @@
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" integrity="sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr" crossorigin="anonymous"></script>
   <script src="/i18n.js?v=16"></script>
   <script src="/admin.js?v=4"></script>
-  <script src="/app.js?v=45"></script>
+  <script src="/app.js?v=46"></script>
 </body>
 </html>

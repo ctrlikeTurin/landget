@@ -149,6 +149,22 @@
     langSel.addEventListener('change', () => { try { localStorage.setItem('ll_lang', langSel.value); } catch { /* ignore */ } location.reload(); });
   }
 
+  // ---------- footer: year, social links, and a glow that follows the pointer ----------
+  // Add the real account addresses here and the icons appear; nothing is shown until there is a real link.
+  const SOCIAL = [/* { name: 'Facebook', url: 'https://…', path: '…' } */];
+  (() => {
+    const foot = document.querySelector('.site-footer'); if (!foot) return;
+    const yr = $('#footYear'); if (yr) yr.textContent = new Date().getFullYear();
+    const soc = $('#footSocial');
+    if (soc) { if (SOCIAL.length) soc.innerHTML = SOCIAL.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener" aria-label="${esc(x.name)}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="${esc(x.path)}"/></svg></a></li>`).join(''); else soc.remove(); }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let tx = 50, ty = 0, cx = 50, cy = 0, raf = 0;
+    const step = () => { cx += (tx - cx) * 0.08; cy += (ty - cy) * 0.08; foot.style.setProperty('--gx', cx.toFixed(2) + '%'); foot.style.setProperty('--gy', cy.toFixed(2) + 'px'); raf = (Math.abs(tx - cx) > 0.1 || Math.abs(ty - cy) > 0.1) ? requestAnimationFrame(step) : 0; };
+    const go = () => { if (!raf) raf = requestAnimationFrame(step); };
+    foot.addEventListener('pointermove', (e) => { const r = foot.getBoundingClientRect(); tx = Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)); ty = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * -60; go(); });
+    foot.addEventListener('pointerleave', () => { tx = 50; ty = 0; go(); });
+  })();
+
   // ---------- background video ----------
   // One looping clip per visit: cycling through all three cost desktop visitors over 20 MB.
   const video = $('#bgVideo');
@@ -1635,6 +1651,7 @@
     try {
       const [me, meta] = await Promise.all([api('/auth/me'), api('/listings/meta')]);
       state.user = me.user; state.meta = meta;
+      { const fm = $('#footMail'); if (fm && meta.contact_email) { fm.textContent = meta.contact_email; fm.href = 'mailto:' + meta.contact_email; } }
       if (meta.banner) {
         const bar = document.createElement('div');
         bar.className = 'site-banner'; bar.setAttribute('role', 'status'); bar.textContent = meta.banner;
