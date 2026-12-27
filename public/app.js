@@ -467,7 +467,8 @@
       $('#tiles').innerHTML = state.meta.land_types.map((type) => {
         const mine = data.results.filter((l) => l.land_type === type);
         if (!mine.length) return '';
-                return `<button type="button" class="typelink" data-type="${esc(type)}">${esc(t(type))}${complete ? ` <small>${mine.length}</small>` : ''}</button>`;
+        const pic = mine.find((l) => l.cover);
+        return `<button type="button" class="typelink tile" data-type="${esc(type)}">${pic ? `<img src="${esc(pic.cover)}" alt="" loading="lazy" decoding="async">` : ''}<span><strong>${esc(t(type))}</strong>${complete ? `<small>${mine.length} ${mine.length === 1 ? 'listing' : 'listings'}</small>` : ''}</span></button>`;
       }).join('');
     }
 

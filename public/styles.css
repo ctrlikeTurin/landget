@@ -950,3 +950,18 @@ main { view-transition-name: page; }
 .landing .searchbar .row button.btn.find-btn:hover { background: rgba(255,255,255,.16); }
 .landing .searchbar .row button.btn.find-btn { background: #fff; color: #14221a; border-color: #fff; font-weight: 600; }
 .landing .searchbar .row button.btn.find-btn:hover { background: #eaf3ec; }
+
+
+/* ---- design review vs. award-winning sites: photo-led type tiles, cards that lift ---- */
+.typelink.tile { display: flex; align-items: flex-end; padding: 0; border: 0; border-radius: var(--r); background: #2b3a2c; color: #fff; gap: 0; font-size: inherit; text-align: left; }
+.typelink.tile:hover { color: #fff; border-color: transparent; }
+.typelink.tile span { position: relative; z-index: 1; display: grid; gap: 2px; width: 100%; padding: var(--sp-10) var(--sp-4) var(--sp-4); background: linear-gradient(transparent, rgba(8,14,9,.82)); text-align: left; }
+.typelink.tile strong { font-family: var(--serif); font-size: var(--fs-lg); font-weight: 600; }
+.typelink.tile small { color: rgba(255,255,255,.88); font-size: var(--fs-sm); font-weight: 400; }
+.tiles .tile { flex: 1 1 220px; height: 220px; }
+@media (hover: hover) {
+  .results .lcard, .tile { transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s; }
+  .results .lcard:hover, .tile:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(20, 34, 26, .14); }
+}
+.tile:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .results .lcard, .tile { transition: none; } .results .lcard:hover, .tile:hover { transform: none; } }
