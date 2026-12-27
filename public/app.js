@@ -237,7 +237,13 @@
     street: () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '&copy; OpenStreetMap contributors' }),
     satellite: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 16, attribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics' }),
   };
+  // Leaving the page mid-zoom makes Leaflet finish the animation on a map that is already removed, and it throws. Make that a no-op.
   function makeMap(el, opts = {}) {
+    if (!L.Map.prototype._zoomEndGuarded) {
+      const done = L.Map.prototype._onZoomTransitionEnd;
+      L.Map.prototype._onZoomTransitionEnd = function () { if (this._mapPane) return done.apply(this, arguments); };
+      L.Map.prototype._zoomEndGuarded = true;
+    }
     const map = L.map(el, { zoomControl: true, ...opts });
     let mode = 'street';
     let layer = TILE.street().addTo(map);

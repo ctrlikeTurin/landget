@@ -920,3 +920,14 @@ main { view-transition-name: page; }
 @media (pointer: coarse), (max-width: 760px) { .btn.small { min-height: 44px; } }
 @media (pointer: coarse) { .leaflet-bar a { width: 44px !important; height: 44px !important; line-height: 44px !important; } }
 .leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+
+
+/* ---- tap targets, second pass ---- */
+.foot-logo { min-height: 44px; }
+.auth-brand { min-height: 44px; }
+.auth-box a.small, .auth-box .small a { display: inline-flex; align-items: center; min-height: 44px; }
+.pw-toggle { top: 1px; bottom: 1px; min-width: 44px; }
+.layer-toggle { min-height: 44px; }
+.sticky a.btn.small { min-height: 44px; }
+.glass-card h2 a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+@media (max-width: 760px) { .auth-wrap { padding-bottom: calc(var(--tabbar, 0px) + 72px); } .auth-wrap > p, .auth-wrap > ul { padding-right: 56px; } }
