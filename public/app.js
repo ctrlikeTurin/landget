@@ -57,6 +57,8 @@
   const sizeText = (l) => `${num(l.size)} ${Number(l.size) === 1 ? String(l.size_unit).replace(/(acre|hectare)s$/i, '$1') : l.size_unit}`;
   const niceDate = (d) => { const x = new Date(`${d}T00:00:00`); return Number.isNaN(x.getTime()) ? d : x.toLocaleDateString(lang === 'sw' ? 'sw-KE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
   const place = (l) => [l.town, l.region, l.country].filter(Boolean).join(', ');
+  // A title that ends in the place name ("…land, Laikipia") repeats the line above it on a card.
+  const cardTitle = (l) => { const p = [l.town, l.region, l.region && l.region.replace(/ county$/i, '')].filter(Boolean).find((x) => l.title.toLowerCase().endsWith(`, ${x.toLowerCase()}`)); return p ? l.title.slice(0, -(p.length + 2)) : l.title; };
   const typePills = (l) => l.listing_types.map((x) => `<span class="pill type">${esc(t(x))}</span>`).join(' ');
   const statusPill = (s) => `<span class="pill ${s === 'verified' ? 'verified' : s === 'pending' ? 'pending' : s === 'rejected' ? 'rejected' : ''}">${esc(t(`status_${s}`))}</span>`;
   // Verification levels: 1 documents checked, 2 official title search, 3 FarmAnswer site visit.
@@ -474,7 +476,7 @@
             <div class="price">${esc(priceText(l))}</div>
             <div class="lfacts"><b>${esc(sizeText(l))}</b> · ${esc(t(l.land_type))}${l.negotiable ? ` · ${esc(t('negotiable'))}` : ''}${l.distance_km != null ? ` · ${l.distance_km} km` : ''}</div>
             <div class="meta">${esc(place(l))}</div>
-            <h3>${esc(l.title)}</h3>
+            <h3>${esc(cardTitle(l))}</h3>
             <div class="row">${levelPill(l)} ${typePills(l)}</div>
           </div>
         </a>`).join('');

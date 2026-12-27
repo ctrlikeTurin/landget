@@ -819,3 +819,20 @@ button, input, select, textarea { font: inherit; }
 .install-bar:not(.manual) > div span { display: none; }
 .install-bar .btn.primary { background: #1d7a37; border-color: #1d7a37; color: #fff; }
 @media (max-width: 640px) { .install-bar { flex-wrap: nowrap; bottom: calc(var(--tabbar, 0px) + var(--sp-3)); } .install-bar.manual { flex-wrap: wrap; } }
+
+/* ---- design review 2, part 2 ---- */
+.landing .hero-band { min-height: calc(88svh - var(--topbar) - var(--tabbar, 0px)); }
+.landing .hero-band { padding-bottom: var(--sp-10); }
+.results .lcard h3 { text-wrap: pretty; }
+/* Map button sits beside the chat bubble on wide screens, off the cards. */
+@media (min-width: 1000px) {
+  .browse:not(.show-map) .map-toggle { left: auto; right: 84px; transform: none; bottom: var(--sp-5); }
+  .browse:not(.show-map) .map-toggle:active { transform: translateY(1px); }
+}
+/* Top bar over the dark video: a soft scrim and heavier text, so the links read. */
+@media (min-width: 761px) {
+  body.is-home:not(.scrolled) .topbar { background: linear-gradient(rgba(10,16,11,.62), rgba(10,16,11,0)); }
+  body.is-home:not(.scrolled) .topbar :is(.nav a, .nav button, .nav .who) { font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+}
+.foot-regions { max-width: 1160px; margin: 0 auto; padding: 0 var(--sp-22) var(--sp-3) var(--sp-4); font-size: var(--fs-sm); color: var(--muted); }
+.foot-regions a { color: var(--text); }
