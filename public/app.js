@@ -392,6 +392,7 @@
             </form>
             <div class="row" style="margin-top:var(--sp-2)">
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
+              <button class="btn find-btn" type="button" id="findBtn">${esc(t('find_land'))}</button>
               <button class="btn map-toggle" type="button" id="viewToggle" aria-pressed="false">${icon('map', 18)} ${esc(t('map'))}</button>
             </div>
           </div>
@@ -550,6 +551,7 @@
     $('#filterBtn').addEventListener('click', () => { const o = filtersEl.classList.toggle('open'); $('#filterBtn').setAttribute('aria-expanded', o); });
     const showResults = () => load().then(() => { if (alive) scrollTo(0, 0); });
     $('#seeAll').addEventListener('click', () => { browseState.all = true; showResults(); });
+    $('#findBtn').addEventListener('click', () => { browseState.all = true; showResults(); });
     $('#tiles').addEventListener('click', (e) => {
       const tile = e.target.closest('.typelink'); if (!tile) return;
       browseState.filters.land_type = tile.dataset.type;

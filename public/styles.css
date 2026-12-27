@@ -465,7 +465,7 @@ i.buyers { background: var(--series-buyer); }
   body.is-home:not(.scrolled) .add-listing { background: transparent; border-color: rgba(255,255,255,.7); color: #fff; }
 }
 @media (max-width: 760px) { .browse.landing { --hero-pad: 48px; } }
-@media (max-width: 420px) { .add-listing { display: none; } }
+@media (max-width: 420px) { .add-listing { margin-right: 0; padding-inline: var(--sp-3); } }
 @media (min-width: 900px) { .landing .results { grid-template-columns: repeat(3, 1fr); } }
 .tiles { display: flex; flex-wrap: wrap; }
 .tile { flex: 1 1 200px; aspect-ratio: auto; height: 200px; }
@@ -939,3 +939,14 @@ main { view-transition-name: page; }
 .browse:not(.landing) .map-toggle { text-decoration: none; }
 .browse.landing:not(.show-map) #viewToggle { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; padding-inline: var(--sp-4); text-decoration: none; font-weight: inherit; }
 .browse.landing:not(.show-map) #viewToggle:hover { background: rgba(255,255,255,.15); }
+
+
+/* ---- home page: one button, explaining what the app does; Filters and Map return once someone searches ---- */
+.landing #filterBtn, .landing #viewToggle { display: none; }
+.browse:not(.landing) .find-btn { display: none; }
+.landing .find-btn { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; padding-inline: var(--sp-5); text-decoration: none; }
+.landing .find-btn:hover { background: rgba(255,255,255,.15); }
+.landing .searchbar .row button.btn.find-btn { border: 1px solid rgba(255,255,255,.65); background: transparent; color: #fff; padding-inline: var(--sp-5); text-decoration: none; font-weight: 600; }
+.landing .searchbar .row button.btn.find-btn:hover { background: rgba(255,255,255,.16); }
+.landing .searchbar .row button.btn.find-btn { background: #fff; color: #14221a; border-color: #fff; font-weight: 600; }
+.landing .searchbar .row button.btn.find-btn:hover { background: #eaf3ec; }
