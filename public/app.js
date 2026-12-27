@@ -285,9 +285,15 @@
     [/^#\/admin$/, viewAdmin, 'admin'],
     [/^#\/(about|terms|privacy|contact|credits)$/, (m) => viewPage(m[1])],
   ];
+  let lastHash = null;
+  const calmMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  // A new page fades in; re-rendering the same page (after a save, say) does not replay it.
+  const swap = (fn) => (document.startViewTransition && !calmMotion.matches ? document.startViewTransition(fn).updateCallbackDone.catch(() => {}) : (fn(), Promise.resolve()));
   async function route() {
     if (cleanup) { cleanup(); cleanup = null; }
     const hash = path();
+    const changed = hash !== lastHash; lastHash = hash;
+    delete main.dataset.enter; void main.offsetWidth;
     document.body.classList.toggle('is-home', /^#?\/?$/.test(hash));
     document.body.classList.remove('has-cta');
     syncVideo();
@@ -300,9 +306,10 @@
       if (need === 'lender' && fn !== viewDashboard && state.user.role === 'lender' && !state.user.email_verified) { go('#/verify'); return; }
       if (need && need !== 'any' && state.user.role !== need) { main.innerHTML = `<div class="page">${empty('You don\'t have access to this page.')}</div>`; return; }
       const kind = skeletonFor(hash);
-      if (kind) main.innerHTML = loading(kind);
+      if (kind) { if (changed) await swap(() => { main.innerHTML = loading(kind); if (!/^#?\/?$/.test(hash)) scrollTo(0, 0); }); else main.innerHTML = loading(kind); }
       try { await fn(m); } catch (e) { const gone = e.status === 404; document.title = `${gone ? t('not_found') : e.message} · FarmAnswer`; main.innerHTML = `<div class="page">${empty(gone ? t('not_found') : e.message, gone ? t('not_found_hint') : '')}<p class="center">${gone ? `<a class="btn" href="#/">${esc(t('back_to_listings'))}</a>` : `<button class="btn" type="button" id="retryBtn">${esc(t('retry'))}</button>`}</p></div>`; $('#retryBtn')?.addEventListener('click', route); }
       applyI18n(main);
+      if (changed && !calmMotion.matches) main.dataset.enter = '1';
       const h1 = $('h1', main);
       document.title = /^#?\/?$/.test(hash) || !h1 ? 'FarmAnswer: land to lease, buy or farm in Kenya' : `${h1.textContent.trim()} · FarmAnswer`;
       if (!/^#?\/?$/.test(hash)) scrollTo(0, 0);

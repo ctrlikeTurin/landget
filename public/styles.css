@@ -879,3 +879,20 @@ button, input, select, textarea { font: inherit; }
     radial-gradient(ellipse 110% 60% at 50% 110%, rgba(29, 122, 55, .45) 0%, rgba(29, 122, 55, 0) 70%); }
 .foot-logo svg text { fill: #f6fbf6; }
 .foot-legal { border-top-color: rgba(214, 238, 220, .22); }
+
+
+/* ---- transitions between pages ---- */
+@keyframes pageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+main[data-enter="1"] > * { animation: pageIn .28s cubic-bezier(.2, .7, .2, 1) both; }
+/* The loading skeleton cross-fades with the page it replaces (browsers with view transitions); the top bar and footer stay put. */
+main { view-transition-name: page; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(page) { animation: vtOut .14s ease both; }
+::view-transition-new(page) { animation: vtIn .2s ease .04s both; }
+@keyframes vtOut { to { opacity: 0; } }
+@keyframes vtIn { from { opacity: 0; } }
+/* The ground and the top bar ease between the home look and the inner-page look instead of jumping. */
+.bg::before, .bg::after { transition: opacity .35s ease; }
+.topbar { transition: background-color .25s ease, border-color .25s ease; }
+.topbar :is(.brand, .nav a, .nav button, .nav .who, .icon-btn, .add-listing) { transition: color .25s ease, background-color .15s, border-color .25s; }
+@media (prefers-reduced-motion: reduce) { main[data-enter="1"] > * { animation: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } .bg::before, .bg::after, .topbar { transition: none; } }
