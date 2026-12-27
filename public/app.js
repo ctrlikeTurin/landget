@@ -392,6 +392,7 @@
             </form>
             <div class="row" style="margin-top:var(--sp-2)">
               <button class="btn small" type="button" id="filterBtn" aria-expanded="false" aria-controls="filters">${esc(t('filters'))} <span id="filterCount"></span></button>
+              <button class="btn map-toggle" type="button" id="viewToggle" aria-pressed="false">${icon('map', 18)} ${esc(t('map'))}</button>
             </div>
           </div>
           </div>
@@ -428,7 +429,6 @@
           ${!state.user || state.user.role === 'lender' ? `<section class="sellrow"><div><h2>${esc(t('sell_title'))}</h2><p>${esc(t('sell_text'))}</p></div><a class="btn primary" href="${state.user ? '#/new' : '#/register'}">${esc(t('add_listing'))}</a></section>` : ''}
         </div>
         <div class="map-wrap"><div id="map" class="map" role="region" aria-label="Map of listings"></div></div>
-        <button class="btn primary map-toggle" type="button" id="viewToggle">${icon('map', 18)} ${esc(t('map'))}</button>
       </div>`;
 
     const filtersEl = $('#filters');
@@ -578,7 +578,8 @@
     function syncMapInert() {
       const b = $('#browse'); if (!b) return;
       const covers = b.classList.contains('show-map') && !(innerWidth >= 1000 && !b.classList.contains('landing'));
-      for (const sel of ['#heroBand', '#chips', '#filters', '.result-head', '#results', '#landing']) { const el = $(sel); if (el) el.inert = covers; }
+      // The Map / Close map button lives in the hero, so the hero is not made inert as a whole.
+      for (const sel of ['.hero-corners', '.hero-main > .hero', '#searchForm', '#filterBtn', '#heroCard', '#chips', '#filters', '.result-head', '#results', '#landing']) { const el = $(sel); if (el) el.inert = covers; }
     }
     // The floating Map button steps aside when the footer is on screen so it never sits on top of it.
     const footerIO = 'IntersectionObserver' in window ? new IntersectionObserver((es) => { const tg = $('#viewToggle'); if (tg) tg.classList.toggle('away', es[0].isIntersecting); }) : null;

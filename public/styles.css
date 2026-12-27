@@ -216,8 +216,9 @@ body:not(.is-home) .hero-band { color: var(--text); }
 .map { width: 100%; height: 100%; min-height: 300px; background: var(--surface-2); }
 .browse .map-wrap { position: fixed; inset: var(--topbar) 0 var(--tabbar) 0; z-index: 500; visibility: hidden; }
 .browse.show-map .map-wrap { visibility: visible; }
-.map-toggle { position: fixed; bottom: calc(var(--tabbar) + 20px); left: 50%; transform: translateX(-50%); z-index: 900; box-shadow: var(--shadow); }
-.map-toggle:active { transform: translateX(-50%) translateY(1px); }
+/* The Map button sits beside Filters; while the map is open it becomes a floating Close map button so it stays reachable. */
+.browse.show-map .map-toggle { position: fixed; bottom: calc(var(--tabbar) + 20px); left: 50%; transform: translateX(-50%); z-index: 900; box-shadow: var(--shadow); background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.browse.show-map .map-toggle:active { transform: translateX(-50%) translateY(1px); }
 
 /* leaflet tweaks */
 .leaflet-popup-content { margin: var(--sp-3) var(--sp-3); }
@@ -472,7 +473,6 @@ i.buyers { background: var(--series-buyer); }
 /* Phones: shorter card photos, so more than one listing fits on a screen. */
 @media (max-width: 700px) { .lcard > .fig > img, .lcard > .noimg { height: auto; aspect-ratio: 16 / 9; } } /* height: auto, or the img height attribute wins */
 /* The floating Map button stays out of the way until the visitor scrolls past the hero. */
-body.is-home:not(.scrolled) .map-toggle { display: none; }
 
 /* ---- sign-in pages: form beside a plain panel ---- */
 .auth-wrap { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - var(--topbar)); padding: var(--sp-8) var(--sp-4) var(--sp-12); }
@@ -692,7 +692,7 @@ h1, h2, h3 { text-wrap: balance; }
   .browse:not(.landing).show-map .map-wrap { left: auto; width: 44vw; bottom: 0; border-left: 1px solid var(--border); }
   .browse:not(.landing).show-map .map-toggle { left: calc((100vw - 44vw) / 2); }
   .browse:not(.landing).show-map .results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .map-toggle { bottom: var(--sp-6); }
+  .browse.show-map .map-toggle { bottom: var(--sp-6); }
 }
 /* phones */
 @media (max-width: 700px) {
@@ -705,7 +705,7 @@ h1, h2, h3 { text-wrap: balance; }
   .glass-stats > div { flex-direction: column; gap: 2px; padding-top: var(--sp-2); }
   .glass-stats dd { text-align: left; }
   .landing .result-head { margin-top: var(--sp-6); }
-  .map-toggle { bottom: calc(var(--tabbar) + 16px); }
+  .browse.show-map .map-toggle { bottom: calc(var(--tabbar) + 16px); }
   .chat-fab { width: 48px; height: 48px; bottom: calc(var(--tabbar) + 16px); right: 12px; }
 }
 
@@ -766,7 +766,7 @@ h1, h2, h3 { text-wrap: balance; }
 
 /* ---- Motion: restrained, once, and off for reduced-motion ---- */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.landing .hero-corners, .landing .hero-main > *, .landing .glass-card { animation: rise .55s cubic-bezier(.2, .7, .2, 1) both; }
+.landing .hero-corners, .landing .hero-main > *, .landing .glass-card { animation: rise .55s cubic-bezier(.2, .7, .2, 1) backwards; }
 .landing .hero-main > .searchbar { animation-delay: .1s; }
 .landing .glass-card { animation-delay: .2s; }
 .lcard > .fig { overflow: hidden; border-radius: var(--r); }
@@ -779,8 +779,8 @@ button, input, select, textarea { font: inherit; }
 .photo-credit { max-width: 1160px; margin: 0 auto; padding: 0 var(--sp-22) var(--sp-5) var(--sp-4); font-size: var(--fs-xs); color: var(--muted); }
 .photo-credit a { color: inherit; }
 .credits { padding-left: var(--sp-5); display: grid; gap: var(--sp-2); }
-.map-toggle.away { opacity: 0; pointer-events: none; transition: opacity .15s; }
-.map-toggle { transition: opacity .15s; }
+.browse.show-map .map-toggle.away { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.map-toggle { transition: opacity .15s, background-color .15s, border-color .15s, transform .1s; }
 .filter-tools { margin-top: var(--sp-3); }
 .foot-inner a, .photo-credit a { display: inline-flex; align-items: center; min-height: 44px; }
 .landing .searchbar .row .btn { min-height: 44px; }
@@ -825,10 +825,6 @@ button, input, select, textarea { font: inherit; }
 .landing .hero-band { padding-bottom: var(--sp-10); }
 .results .lcard h3 { text-wrap: pretty; }
 /* Map button sits beside the chat bubble on wide screens, off the cards. */
-@media (min-width: 1000px) {
-  .browse:not(.show-map) .map-toggle { left: auto; right: 84px; transform: none; bottom: var(--sp-5); }
-  .browse:not(.show-map) .map-toggle:active { transform: translateY(1px); }
-}
 /* Top bar over the dark video: a soft scrim and heavier text, so the links read. */
 @media (min-width: 761px) {
   body.is-home:not(.scrolled) .topbar { background: linear-gradient(rgba(10,16,11,.62), rgba(10,16,11,0)); }
@@ -936,3 +932,10 @@ main { view-transition-name: page; }
 .glass-ex { white-space: nowrap; }
 .searchbar form button[type="submit"] { min-width: 44px; }
 @media (max-width: 760px) { .glass-stats > div { justify-content: flex-start; gap: var(--sp-1); } .glass-stats dd { text-align: left; } }
+
+/* Map button: same look as Filters beside it; solid green "Close map" while the map is open. */
+.landing #filterBtn, .landing .map-toggle { border-color: rgba(255,255,255,.6); padding-inline: var(--sp-4); text-decoration: none; }
+.browse.show-map .hero-band .btn.map-toggle, .browse.show-map .hero-band .btn.map-toggle:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); text-decoration: none; }
+.browse:not(.landing) .map-toggle { text-decoration: none; }
+.browse.landing:not(.show-map) #viewToggle { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; padding-inline: var(--sp-4); text-decoration: none; font-weight: inherit; }
+.browse.landing:not(.show-map) #viewToggle:hover { background: rgba(255,255,255,.15); }
