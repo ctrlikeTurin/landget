@@ -157,9 +157,11 @@
   // The home page starts with the clip bare and dark under the headline, then settles into the same tint every other page has.
   function syncBg() {
     const home = document.body.classList.contains('is-home');
-    const p = home ? Math.min(scrollY / 420, 1) : 1;
-    bgEl.style.setProperty('--tint', (0.8 * p).toFixed(3));
-    bgEl.style.setProperty('--shade', home ? (1 - p).toFixed(3) : '0');
+    const p = home ? Math.min(scrollY / 280, 1) : 1;
+    bgEl.style.setProperty('--tint', (0.94 * p).toFixed(3));
+    const shade = home ? (1 - p).toFixed(3) : '0';
+    bgEl.style.setProperty('--shade', shade);
+    document.documentElement.style.setProperty('--shade', shade); // headings under the hero follow it
     video.style.transform = home && !calm ? `scale(${(1 + Math.min(scrollY, 600) / 600 * 0.1).toFixed(3)})` : '';
   }
   function syncVideo() {
@@ -269,6 +271,7 @@
     if (cleanup) { cleanup(); cleanup = null; }
     const hash = path();
     document.body.classList.toggle('is-home', /^#?\/?$/.test(hash));
+    document.body.classList.remove('has-cta');
     syncVideo();
     renderNav();
     for (const [re, fn, need] of routes) {
@@ -335,7 +338,7 @@
     if (!l) { card.classList.add('hidden'); return; }
     card.innerHTML = `<p class="glass-kicker">${l.example ? 'Example listing' : 'Newest verified listing'}</p>
       <h2><a href="#/listing/${l.id}">${esc(l.title)}</a></h2>
-      <dl class="glass-stats"><div><dt>Size</dt><dd>${esc(sizeText(l))}</dd></div><div><dt>Price</dt><dd>${esc(priceText(l))}</dd></div><div><dt>Checked</dt><dd>${l.example ? 'Not a real offer' : `Level ${Number(l.verification_level) || 0} of 3`}</dd></div></dl>
+      <dl class="glass-stats"><div><dt>Size</dt><dd>${esc(sizeText(l))}</dd></div><div><dt>Price</dt><dd>${esc(priceText(l))}</dd></div><div><dt>${l.example ? 'Status' : 'Checked'}</dt><dd>${l.example ? '<span class="glass-ex">Example only</span>' : `Level ${Number(l.verification_level) || 0} of 3`}</dd></div></dl>
       <a class="glass-link" href="#/listing/${l.id}">See this listing</a>`;
     card.classList.remove('hidden');
   }
@@ -567,7 +570,8 @@
     const featureRows = [
       ['Water source', f.water_source], ['Road access', f.road_access], ['Soil type', f.soil_type],
       ['Electricity', f.electricity ? 'Yes' : null], ['Fenced', f.fenced ? 'Yes' : null], ['Borehole', f.borehole ? 'Yes' : null], ['Irrigation', f.irrigation ? 'Yes' : null],
-    ].filter(([, v]) => v);
+    ].filter(([k, v]) => v && !(/^(Borehole|Irrigation)$/.test(k) && new RegExp(k === 'Borehole' ? 'borehole' : 'irrigat', 'i').test(f.water_source || '')));
+    const splitPrice = (s) => { const i = s.indexOf(' / '); return i < 0 ? esc(s) : `${esc(s.slice(0, i))}<span class="per">${esc(s.slice(i))}</span>`; };
     const dur = (() => {
       const a = l.duration_min, b = l.duration_max, unit = l.duration_unit || '';
       if (a == null && b == null) return '—';
@@ -575,6 +579,7 @@
       return `${a ?? b} ${unit}`;
     })();
     const canNegotiate = u && u.role === 'customer' && l.status === 'verified';
+    const cta = !l.is_owner && l.status === 'verified' && (!u || u.role === 'customer');
     main.innerHTML = `
       <div class="page">
         <p><a href="#/">← ${esc(t('browse'))}</a></p>
@@ -605,7 +610,7 @@
           </div>
           <aside class="sticky">
             <div class="card pad">
-              <div class="big-price">${esc(priceText(l))}</div>
+              <div class="big-price">${splitPrice(priceText(l))}</div>
               ${l.negotiable ? `<p class="muted small" style="margin:0">${esc(t('negotiable'))}</p>` : ''}
               <p class="small">Listed by <strong>${esc(l.owner.name)}</strong></p>
               ${canNegotiate ? `
@@ -614,6 +619,7 @@
                   <button class="btn" id="offerBtn" type="button">${esc(t('make_offer'))}</button>
                   <button class="btn" id="msgBtn" type="button">${esc(t('message_owner'))}</button>
                 </div>` : ''}
+              ${!u && cta ? `<a class="btn primary" href="#/register" style="width:100%;margin-top:var(--sp-3)">Sign up to message the owner</a>` : ''}
               ${u && l.status === 'verified' && !l.is_owner ? `<button class="btn small" id="saveBtn" type="button" aria-pressed="${l.saved}">${icon('heart', 16)} <span>${esc(t(l.saved ? 'unsave' : 'save'))}</span></button>` : ''}
               ${l.is_owner ? `<a class="btn" href="#/edit/${l.id}">${esc(t('edit'))}</a>` : ''}
               <h3 style="margin-top:var(--sp-4)">${esc(t('contacts'))}</h3>
@@ -629,7 +635,10 @@
             </div>
           </aside>
         </div>
+        ${cta ? `<div class="detail-cta"><div><div class="p">${esc(priceText(l))}</div></div>${u ? '<button class="btn primary" id="ctaReq" type="button">' + esc(t('send_request')) + '</button>' : '<a class="btn primary" href="#/register">Message the owner</a>'}</div>` : ''}
       </div>`;
+    document.body.classList.toggle('has-cta', !!cta);
+    const ctaReq = $('#ctaReq'); if (ctaReq) ctaReq.addEventListener('click', () => $('#reqBtn') && $('#reqBtn').click());
 
     $$('.thumbs button').forEach((b) => b.addEventListener('click', () => {
       $('#mainPhoto').src = b.dataset.src; $('#mainPhoto').alt = `Photo ${b.dataset.i} of ${l.photos.length}: ${capText(l)}`;
@@ -1584,7 +1593,7 @@
   const installBar = (() => {
     const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
     const KEY = 'll_install_dismissed';
-    const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 7 * 864e5; } catch { return false; } };
+    const dismissed = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < 30 * 864e5; } catch { return false; } };
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !/crios|fxios/i.test(navigator.userAgent);
     let deferred = null; let el = null;
     function hide(remember) {
@@ -1594,7 +1603,7 @@
     function show() {
       if (el || standalone() || dismissed()) return;
       el = document.createElement('div');
-      el.className = 'install-bar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', t('install_title'));
+      el.className = `install-bar${deferred ? '' : ' manual'}`; el.setAttribute('role', 'region'); el.setAttribute('aria-label', t('install_title'));
       el.innerHTML = `<span class="install-ico" aria-hidden="true"></span><div><strong>${esc(t('install_title'))}</strong><span>${esc(deferred ? t('install_text') : t('install_ios'))}</span></div>${deferred ? `<button type="button" class="btn primary small" data-i="go">${esc(t('install_btn'))}</button>` : ''}<button type="button" class="btn small" data-i="no">${esc(t('not_now'))}</button>`;
       el.addEventListener('click', async (e) => {
         const b = e.target.closest('button'); if (!b) return;
@@ -1607,9 +1616,14 @@
       });
       document.body.appendChild(el);
     }
-    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; setTimeout(show, 3000); });
+    // Offered only once the visitor has used the page for a few seconds, never over the first screen.
+    let engaged = false; let waited = false; let wanted = false;
+    const maybe = () => { if (engaged && waited && wanted) show(); };
+    ['scroll', 'pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { engaged = true; maybe(); }, { once: true, passive: true }));
+    setTimeout(() => { waited = true; maybe(); }, 10000);
+    addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; wanted = true; maybe(); });
     addEventListener('appinstalled', () => { deferred = null; hide(false); });
-    if (ios && !standalone()) setTimeout(show, 4000); // iPhones have no install event, so explain the manual steps
+    if (ios && !standalone()) { wanted = true; maybe(); } // iPhones have no install event, so explain the manual steps
     return { hide };
   })();
 

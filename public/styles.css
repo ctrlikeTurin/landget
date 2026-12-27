@@ -82,7 +82,7 @@ svg { flex: 0 0 auto; }
 .bg { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; background: #2b3a2c; }
 .bg video { width: 100%; height: 100%; object-fit: cover; }
 .bg::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(to right, rgba(14,20,14,.72), rgba(14,20,14,.4) 70%); opacity: var(--shade, 0); }
-.bg::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: var(--tint, .8); }
+.bg::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: var(--tint, .94); }
 
 /* ---- top bar + navigation ---- */
 .topbar {
@@ -786,3 +786,36 @@ button, input, select, textarea { font: inherit; }
 .landing .searchbar .row .btn { min-height: 44px; }
 .searchbar .row .btn, .topbar .btn, .topbar .icon-btn, .brand { min-height: 44px; }
 .topbar .icon-btn { min-width: 44px; }
+
+/* ---- design review 2: first screen, floating parts, listing call to action ---- */
+/* The hero fills the first screen on its own; what follows starts below the fold and follows the video shade. */
+.landing .hero-band { min-height: calc(100svh - var(--topbar) - var(--tabbar, 0px)); display: flex; flex-direction: column; justify-content: center; }
+.landing .result-head h2, #landing > section h2 { color: color-mix(in srgb, #fff calc(var(--shade, 0) * 100%), var(--text)); }
+#landing .sellrow p { color: color-mix(in srgb, #fff calc(var(--shade, 0) * 100%), var(--muted)); }
+.landing #filterBtn { border-color: rgba(255,255,255,.6); padding-inline: var(--sp-4); text-decoration: none; }
+.glass-ex { display: inline-block; padding: 2px var(--sp-2); border-radius: 999px; background: var(--gold); color: var(--on-gold, #1c1608); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .02em; }
+
+/* Cards: the tag row sits on one line across a row of cards; titles wrap naturally. */
+.results .lcard > div:last-child { flex: 1; }
+.results .lcard .row { margin-top: auto; padding-top: var(--sp-2); }
+.results .lcard h3 { text-wrap: pretty; }
+
+/* Listing: price keeps its unit on its own line; a sticky action bar on phones. */
+.big-price .per { display: block; font: 400 var(--fs-sm)/1.4 "Public Sans", system-ui, sans-serif; color: var(--muted); }
+.detail-cta { display: none; }
+@media (max-width: 900px) {
+  body.has-cta .detail-cta { display: flex; position: fixed; left: 0; right: 0; bottom: var(--tabbar, 0px); z-index: 1200; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -4px 14px rgba(28,33,27,.08); }
+  body.has-cta .detail-cta .p { font-family: var(--serif); font-weight: 600; line-height: 1.25; }
+  body.has-cta .detail-cta .btn { flex: none; }
+  body.has-cta .page { padding-bottom: 96px; }
+  body.has-cta .install-bar { display: none; }
+  body.has-cta .chat-fab { bottom: calc(var(--tabbar, 0px) + 88px); }
+}
+
+/* Install bar: one quiet line; the longer text only where the steps must be explained (iPhone). */
+.install-bar { max-width: 360px; padding: var(--sp-2) var(--sp-3); gap: var(--sp-2); }
+.install-ico { width: 32px; height: 32px; }
+.install-bar strong { font-size: var(--fs-sm); white-space: nowrap; }
+.install-bar:not(.manual) > div span { display: none; }
+.install-bar .btn.primary { background: #1d7a37; border-color: #1d7a37; color: #fff; }
+@media (max-width: 640px) { .install-bar { flex-wrap: nowrap; bottom: calc(var(--tabbar, 0px) + var(--sp-3)); } .install-bar.manual { flex-wrap: wrap; } }
