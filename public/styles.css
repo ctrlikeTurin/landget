@@ -836,3 +836,9 @@ button, input, select, textarea { font: inherit; }
 }
 .foot-regions { max-width: 1160px; margin: 0 auto; padding: 0 var(--sp-22) var(--sp-3) var(--sp-4); font-size: var(--fs-sm); color: var(--muted); }
 .foot-regions a { color: var(--text); }
+
+/* Footer: same left edge as the page, links stay whole on a phone. */
+.foot-inner, .foot-regions, .photo-credit { max-width: 1144px; }
+.foot-inner nav { flex-wrap: wrap; gap: 0 var(--sp-5); }
+.foot-inner nav a { white-space: nowrap; }
+.photo-credit a { display: inline; padding-block: var(--sp-3); }
