@@ -868,3 +868,14 @@ button, input, select, textarea { font: inherit; }
 .foot-legal nav { display: flex; flex-wrap: wrap; gap: 0 var(--sp-5); }
 .foot-legal a { color: #f4f4f2; white-space: nowrap; }
 @media (min-width: 760px) { .foot-cols { grid-template-columns: 1fr 1.2fr 1fr; gap: var(--sp-10); } }
+
+
+/* ---- footer blends with the site: green-black base, a fade in from the page, brand-tinted glow ---- */
+.foot-fade { height: clamp(120px, 18vw, 220px); margin-bottom: -1px; pointer-events: none; background: linear-gradient(to bottom, rgba(8,18,11,0) 0%, rgba(8,18,11,.35) 45%, rgba(8,18,11,.8) 80%, #08120b 100%); }
+.site-footer { background: #08120b; }
+.foot-glow { height: 80%;
+  background:
+    radial-gradient(ellipse 70% 100% at var(--gx) calc(100% + 50px + var(--gy)), rgba(255, 70, 100, .5) 0%, rgba(255, 126, 182, .26) 40%, rgba(255, 126, 182, 0) 72%),
+    radial-gradient(ellipse 110% 60% at 50% 110%, rgba(29, 122, 55, .45) 0%, rgba(29, 122, 55, 0) 70%); }
+.foot-logo svg text { fill: #f6fbf6; }
+.foot-legal { border-top-color: rgba(214, 238, 220, .22); }
