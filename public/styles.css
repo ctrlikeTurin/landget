@@ -931,3 +931,8 @@ main { view-transition-name: page; }
 .sticky a.btn.small { min-height: 44px; }
 .glass-card h2 a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 @media (max-width: 760px) { .auth-wrap { padding-bottom: calc(var(--tabbar, 0px) + 72px); } .auth-wrap > p, .auth-wrap > ul { padding-right: 56px; } }
+
+/* ---- phone fixes from the live check ---- */
+.glass-ex { white-space: nowrap; }
+.searchbar form button[type="submit"] { min-width: 44px; }
+@media (max-width: 760px) { .glass-stats > div { justify-content: flex-start; gap: var(--sp-1); } .glass-stats dd { text-align: left; } }
