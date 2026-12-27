@@ -896,3 +896,17 @@ main { view-transition-name: page; }
 .topbar { transition: background-color .25s ease, border-color .25s ease; }
 .topbar :is(.brand, .nav a, .nav button, .nav .who, .icon-btn, .add-listing) { transition: color .25s ease, background-color .15s, border-color .25s; }
 @media (prefers-reduced-motion: reduce) { main[data-enter="1"] > * { animation: none; } ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } .bg::before, .bg::after, .topbar { transition: none; } }
+
+/* ---- footer: reasonable size ---- */
+.foot-fade { height: clamp(56px, 7vw, 96px); }
+.foot-wrap { padding: var(--sp-8) var(--sp-4) var(--sp-3); }
+.foot-logo { max-width: 420px; }
+.foot-cols { margin-top: var(--sp-6); gap: var(--sp-5); }
+.foot-cols ul { gap: 0; }
+.foot-cols li, .foot-cols a { font-size: var(--fs-sm); }
+.foot-cols a, .foot-legal a { min-height: 36px; }
+.foot-cols h2 { margin-bottom: var(--sp-2); }
+.foot-legal { margin-top: var(--sp-6); font-size: var(--fs-xs); }
+.foot-legal > span { padding-block: var(--sp-2); }
+@media (min-width: 760px) { .foot-cols { gap: var(--sp-8); } }
+@media (max-width: 759px) { .foot-logo { max-width: 260px; } .foot-cols { gap: var(--sp-4); } }
